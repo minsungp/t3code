@@ -1,4 +1,5 @@
 import type { ChatComposerProps } from "./ChatComposer";
+import { useDeveloperDetails } from "../../arca/ArcaPlainWork";
 import type { PromptUltrathink } from "./TraitsPicker";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import { type AppModelOption } from "../../modelSelection";
@@ -146,6 +147,7 @@ export function ComposerControlsBar(props: {
     measuredHiddenBlockCount,
   });
   const controlSize = composerControlsCollapsed ? "xs" : "sm";
+  const developerDetails = useDeveloperDetails();
   const gt = useGT();
   const m = useMessages();
   const applyThreadModelPick = useApplyThreadModelPick();
@@ -265,7 +267,8 @@ export function ComposerControlsBar(props: {
     </ComposerControl>
   ) : (
     <>
-      {composerModelPicker}
+      {/* Arca T: the model picker is a developer detail; threads keep their default model. */}
+      {developerDetails ? composerModelPicker : null}
 
       <>
         {restingBlockDefs.map((def, index) => {

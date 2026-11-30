@@ -53,6 +53,7 @@ import {
   THREAD_DETAILS_PANEL_LABEL_CLASS,
 } from "./threadDetailsPanelStyles";
 import { Menu, MenuPopup } from "../ui/menu";
+import { ArcaQuestLog, ArcaQuestPanelFrame } from "../../arca/ArcaQuestLog";
 
 interface ThreadDetailsPanelProps extends Pick<
   ComponentProps<typeof ThreadDetailsCard>,
@@ -324,6 +325,17 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
         };
         return (
           <>
+            {/* Arca T: the quest log leads; T3's blocks fold under "Workspace". */}
+            <ArcaQuestPanelFrame
+              quest={
+                <ArcaQuestLog
+                  environmentId={props.environmentId}
+                  threadId={props.threadId}
+                  isServerThread={props.isServerThread && !props.draftId}
+                  taskList={props.taskList}
+                />
+              }
+            >
             <div className="group/details-items">
               <ThreadDetailsBlocks order={order} blocks={blocks} density={density} />
 
@@ -346,6 +358,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                 </ThreadDetailsControl>
               </div>
             </div>
+            </ArcaQuestPanelFrame>
 
             <Menu
               open={menuPosition !== null}
