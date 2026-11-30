@@ -57,7 +57,7 @@ Keep this list exact. Each upstream sync PR should still show every change below
 | `scripts/build-desktop-artifact.ts` | Ships `LICENSE` in `Arca AGI.app/Contents/Resources/LICENSE`; signs the DMG itself (`dmg.sign`). Reads `ARCA_PRODUCT` for app id, product name, artifact name, macOS protocol and Info.plist usage strings, package description/homepage/author; rewrites the staged DMG background (T3 mark becomes the product name); passkey signing only runs when `T3CODE_MACOS_PROVISIONING_PROFILE` is set. Linux settings stay upstream (Mac only for now). |
 | `scripts/build-desktop-artifact.test.ts` | Two expectations read `ARCA_PRODUCT.appId`. |
 
-Arca-only files (no upstream counterpart): `ARCA-FORK.md`, `scripts/lib/arca-brand.ts`, `assets/arca/*` (from the Arca macOS app icon), `apps/desktop/resources/entitlements.mac.plist` (electron-builder picks it up by default; same runtime entitlements as upstream's passkey template), `.github/workflows/arca-upstream-sync.yml`.
+Arca-only files (no upstream counterpart): `ARCA-FORK.md`, `scripts/lib/arca-brand.ts`, `assets/arca/*` (the Arca character, `CORE/assets/arca-character-canonical-v4-ivory-ceramic.png`, cropped and scaled into the macOS rounded-square tile; never redrawn. Used for the app/DMG icon, favicons, the boot splash and the in-app app icon), `apps/desktop/resources/entitlements.mac.plist` (electron-builder picks it up by default; same runtime entitlements as upstream's passkey template), `.github/workflows/arca-upstream-sync.yml`.
 
 ## Intentionally left as upstream
 
