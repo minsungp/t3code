@@ -14,7 +14,7 @@ import {
   SquareIcon,
   XIcon,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 import mascotUrl from "../assets/arca-mascot.png";
 import { SettingsGroup } from "../components/settings/SettingsGroup";
@@ -54,6 +54,18 @@ import { useSendToThread } from "./useMeetingInThread";
 // meeting note), you empty your head into one composer, and Arca answers with cards you
 // confirm. Tasks live on Arca's board, or on this Mac until you sign in. Nothing is deleted.
 
+/**
+ * True while Home is the instant copy painted before the local server answers (see instantHome).
+ * Actions that need the server wait for the real Home, which takes over a moment later.
+ */
+export const ArcaInstantContext = createContext(false);
+/** False when this Home replaces the instant copy: the lines are already on screen. */
+const ArcaEnterContext = createContext(true);
+let instantShown = false;
+export function markInstantHomeShown() {
+  instantShown = true;
+}
+
 export function ArcaMascot({ className }: { className?: string }) {
   return (
     <img
@@ -84,10 +96,14 @@ export function ArcaHome() {
   );
   const [turns, setTurns] = useState<Turn[]>([]);
   const board = result?.status === 200 ? result.data : null;
+  const instant = useContext(ArcaInstantContext);
+  // The copy that takes over from the instant Home must not replay the entrance.
+  const [enter] = useState(() => instant || !instantShown);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tasks made while signed out move up to Arca the first time the account is linked
   useEffect(() => {
-    if (!linked) return;
+    // The instant copy leaves this to the real Home, so tasks move up once.
+    if (!linked || instant) return;
     void uploadLocalTasks().then((moved) => {
       if (moved > 0)
         toastManager.add({
@@ -95,78 +111,81 @@ export function ArcaHome() {
           title: gt("Moved {count} tasks into Arca", { count: moved }),
         });
     });
-  }, [linked, gt]);
+  }, [linked, instant, gt]);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <ArcaPageHeader
-        // oxlint-disable-next-line t3code/no-untranslated-copy -- the product name stays English
-        title="Arca"
-        subtitle={heading}
-        action={
-          !bridge ? null : linked ? (
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              aria-label={gt("Refresh")}
-              onClick={() => void refreshBoard()}
-            >
-              <RefreshCwIcon />
-            </Button>
-          ) : status !== null ? (
-            <SignInButton />
-          ) : null
-        }
-      />
-      <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-5 pt-6 pb-8">
-          {status === null && bridge ? (
-            <div className="flex justify-center py-16">
-              <Spinner />
-            </div>
-          ) : (
-            <>
-              <ArcaSays>
-                <Greeting board={board} today={today} linked={linked} />
-              </ArcaSays>
-              {linked && board ? <RecentNotes board={board} /> : null}
-              {turns.map((turn) => (
-                <TurnView
-                  key={turn.id}
-                  turn={turn}
-                  linked={linked}
-                  onChange={(next) =>
-                    setTurns((all) => all.map((t) => (t.id === turn.id ? next : t)))
-                  }
-                />
-              ))}
-              {result && result.status !== 200 ? (
+    <ArcaEnterContext.Provider value={enter}>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <ArcaPageHeader
+          // oxlint-disable-next-line t3code/no-untranslated-copy -- the product name stays English
+          title="Arca"
+          subtitle={heading}
+          action={
+            !bridge ? null : linked ? (
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label={gt("Refresh")}
+                onClick={() => void refreshBoard()}
+              >
+                <RefreshCwIcon />
+              </Button>
+            ) : status !== null ? (
+              <SignInButton />
+            ) : null
+          }
+        />
+        <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-5 pt-6 pb-8">
+            {status === null && bridge ? (
+              <div className="flex justify-center py-16">
+                <Spinner />
+              </div>
+            ) : (
+              <>
                 <ArcaSays>
-                  {gt("I couldn't load your tasks: {error} (HTTP {status})", {
-                    error:
-                      (result.data as { error?: string }).error ?? gt("Arca returned an error."),
-                    status: result.status,
-                  })}
+                  <Greeting board={board} today={today} linked={linked} />
                 </ArcaSays>
-              ) : board ? (
-                <TaskGroups board={board} today={today} />
-              ) : null}
-            </>
-          )}
+                {linked && board ? <RecentNotes board={board} /> : null}
+                {turns.map((turn) => (
+                  <TurnView
+                    key={turn.id}
+                    turn={turn}
+                    linked={linked}
+                    onChange={(next) =>
+                      setTurns((all) => all.map((t) => (t.id === turn.id ? next : t)))
+                    }
+                  />
+                ))}
+                {result && result.status !== 200 ? (
+                  <ArcaSays>
+                    {gt("I couldn't load your tasks: {error} (HTTP {status})", {
+                      error:
+                        (result.data as { error?: string }).error ?? gt("Arca returned an error."),
+                      status: result.status,
+                    })}
+                  </ArcaSays>
+                ) : board ? (
+                  <TaskGroups board={board} today={today} />
+                ) : null}
+              </>
+            )}
+          </div>
         </div>
+        <Composer
+          onTurn={(turn) => setTurns((all) => [...all, turn])}
+          onUpdate={(next) => setTurns((all) => all.map((t) => (t.id === next.id ? next : t)))}
+        />
       </div>
-      <Composer
-        onTurn={(turn) => setTurns((all) => [...all, turn])}
-        onUpdate={(next) => setTurns((all) => all.map((t) => (t.id === next.id ? next : t)))}
-      />
-    </div>
+    </ArcaEnterContext.Provider>
   );
 }
 
 /** One of Arca's lines: the character, then what it says, then any cards. */
 function ArcaSays({ children, cards }: { children: ReactNode; cards?: ReactNode }) {
+  const enter = useContext(ArcaEnterContext);
   return (
-    <div className="flex items-start gap-3 motion-safe:animate-step-in">
+    <div className={cn("flex items-start gap-3", enter && "motion-safe:animate-step-in")}>
       <ArcaMascot className="mt-0.5 size-8 shrink-0" />
       <div className="flex min-w-0 flex-1 flex-col gap-2.5">
         <div className="text-sm leading-relaxed text-foreground">{children}</div>
@@ -464,8 +483,9 @@ function Composer({
   const gt = useGT();
   const projects = useProjects();
   const projectNames = [...new Set(projects.map((project) => project.title))];
-  const askArca = useAskArca();
-  const [text, setText] = useState("");
+  const instant = useContext(ArcaInstantContext);
+  const text = useArcaLiveStore((state) => state.composerText);
+  const setText = useArcaLiveStore((state) => state.setComposerText);
   const recorder = useArcaLiveStore((state) => state.recorder);
   const dictationId = useArcaLiveStore((state) => state.dictationId);
   const dictating = recorder.recording && recorder.id === dictationId;
@@ -488,7 +508,7 @@ function Composer({
   };
   const submit = async () => {
     const note = shownText.trim();
-    if (!note) return;
+    if (!note || instant) return;
     takeText("");
     const id = `${Date.now()}`;
     const base: Turn = { id, text: note, drafts: null, notice: null, saved: null };
@@ -511,6 +531,7 @@ function Composer({
         />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <Textarea
+            data-arca-composer=""
             value={shownText}
             rows={2}
             placeholder={gt("What should I take care of?")}
@@ -540,23 +561,26 @@ function Composer({
               {transcribing ? gt("Writing it down") : dictating ? gt("Done talking") : gt("Say it")}
             </Button>
             <div className="flex-1" />
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={!shownText.trim() || transcribing}
-              onClick={() => {
-                const prompt = shownText.trim();
-                takeText("");
-                void askArca(prompt);
-              }}
-            >
-              <FolderIcon />
-              {gt("Do it in a project")}
-            </Button>
+            {/* Projects come from the local server: the instant copy shows the button, disabled. */}
+            {instant ? (
+              <Button size="sm" variant="ghost" disabled>
+                <FolderIcon />
+                {gt("Do it in a project")}
+              </Button>
+            ) : (
+              <AskInProjectButton
+                disabled={!shownText.trim() || transcribing}
+                onAsk={() => {
+                  const prompt = shownText.trim();
+                  takeText("");
+                  return prompt;
+                }}
+              />
+            )}
             <Button
               size="icon-sm"
               aria-label={gt("Make tasks")}
-              disabled={!shownText.trim() || transcribing}
+              disabled={!shownText.trim() || transcribing || instant}
               onClick={() => void submit()}
             >
               <ArrowUpIcon />
@@ -567,6 +591,17 @@ function Composer({
     </div>
   );
 }
+function AskInProjectButton({ disabled, onAsk }: { disabled: boolean; onAsk: () => string }) {
+  const gt = useGT();
+  const askArca = useAskArca();
+  return (
+    <Button size="sm" variant="ghost" disabled={disabled} onClick={() => void askArca(onAsk())}>
+      <FolderIcon />
+      {gt("Do it in a project")}
+    </Button>
+  );
+}
+
 function Chip({ children }: { children: React.ReactNode }) {
   return (
     <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">

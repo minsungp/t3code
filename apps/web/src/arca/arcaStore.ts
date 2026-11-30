@@ -159,7 +159,9 @@ interface ArcaLiveState {
   progress: Readonly<Record<string, string>>;
   /** A recording made for Home's spoken brain dump: never a meeting. */
   dictationId: string | null;
-
+  /** Home's composer text. In this store, not the component, so it survives the instant-Home hand-off. */
+  composerText: string;
+  setComposerText: (text: string) => void;
   setDictationId: (id: string | null) => void;
   setRecorder: (recorder: RecorderState) => void;
   setRecordings: (recordings: ReadonlyArray<LocalRecording>) => void;
@@ -173,6 +175,8 @@ export const useArcaLiveStore = create<ArcaLiveState>()((set) => ({
   processing: new Set(),
   progress: {},
   dictationId: null,
+  composerText: "",
+  setComposerText: (composerText) => set({ composerText }),
   setDictationId: (dictationId) => set({ dictationId }),
   setRecorder: (recorder) => set({ recorder }),
   setRecordings: (recordings) => set({ recordings }),

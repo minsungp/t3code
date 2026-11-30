@@ -16,6 +16,8 @@ const stopTrackingKeyboardLayout = trackKeyboardLayout();
 import.meta.hot?.dispose(stopTrackingKeyboardLayout);
 
 const router = startAppServices();
+// Arca T: paint Home before the local server answers.
+if (isElectron) void import("./arca/instantHome").then((m) => m.startArcaInstantHome(router));
 
 const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined;
 
