@@ -24,8 +24,8 @@ interface ArcaUiState {
   /** Tasks kept on this Mac while signed out; uploaded to Arca on sign-in. Never auto-deleted. */
   localTasks: BoardTask[];
   /** Words from the last dictation, until Home's box takes them. Persisted: a quit keeps them. */
-  dictatedText: string | null;
-  setDictatedText: (text: string | null) => void;
+  dictatedText: { readonly owner: string; readonly text: string } | null;
+  setDictatedText: (dictated: { readonly owner: string; readonly text: string } | null) => void;
   /** The thread "Ask Arca" continues; a new one starts when it's gone. */
   arcaThread: { environmentId: string; threadId: string } | null;
   addLocalTask: (task: BoardTask) => void;

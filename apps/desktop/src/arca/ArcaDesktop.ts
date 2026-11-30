@@ -293,16 +293,24 @@ async function startRecordingOnce(systemAudio: boolean) {
   return { ok: true, state: recorderState() };
 }
 
-async function stopRecording() {
-  if (!active || !captureWindow || active.stopping) return { ok: true, id: active?.id ?? null };
+/** One stop per recording: a second Stop waits for the same last clip to reach disk. */
+let stopping: Promise<{ ok: true; id: string | null }> | null = null;
+
+function stopRecording() {
+  if (stopping) return stopping;
+  if (!active || !captureWindow) return Promise.resolve({ ok: true as const, id: null });
   const id = active.id;
   active.stopping = true;
   publishRecorderState();
-  await new Promise<void>((resolve) => {
+  stopping = new Promise<void>((resolve) => {
     pendingStop = resolve;
     captureWindow!.webContents.send("arca:capture-stop");
-  });
-  return { ok: true, id };
+  })
+    .then(() => ({ ok: true as const, id }))
+    .finally(() => {
+      stopping = null;
+    });
+  return stopping;
 }
 
 async function transcribeClip(

@@ -111,3 +111,39 @@ describe("plainWorkSummary", () => {
     );
   });
 });
+
+describe("uploadLocalTasks", () => {
+  it("runs once at a time, skips tasks Arca already has, and keeps meeting links", async () => {
+    const { useArcaUiStore } = await import("./arcaStore");
+    const { uploadLocalTasks } = await import("./arcaTasks");
+    const posts: unknown[] = [];
+    const saved = task("srv-1", { title: "Already there", createdBy: "me" });
+    (globalThis as { window?: unknown }).window = {
+      arcaBridge: {
+        api: async (method: string, path: string, body?: unknown) => {
+          if (method === "GET") return { status: 200, data: { me: "me", tasks: [saved] } };
+          posts.push(body);
+          return { status: 200, data: { task: task(`srv-${posts.length + 1}`) } };
+        },
+      },
+    };
+    useArcaUiStore.setState({
+      localTasks: [
+        task("local:a", { title: "Already there", createdBy: "local" }),
+        task("local:b", {
+          title: "From a note",
+          sourceKind: "meeting",
+          sourceRef: "local:2026-11-30-abcd1234",
+          sourceQuote: "From a note",
+        }),
+      ],
+    });
+    const [first, second] = await Promise.all([uploadLocalTasks(), uploadLocalTasks()]);
+    expect(first).toBe(2);
+    expect(second).toBe(2);
+    expect(posts).toEqual([
+      expect.objectContaining({ title: "From a note", sourceRef: "local:2026-11-30-abcd1234" }),
+    ]);
+    expect(useArcaUiStore.getState().localTasks).toEqual([]);
+  });
+});

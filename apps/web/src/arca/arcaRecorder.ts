@@ -6,6 +6,7 @@ import { msg } from "gt-react";
 
 import { toastManager } from "../components/ui/toast";
 import { m } from "../i18n/messages";
+import { currentAccount } from "./useArcaAccount";
 
 // Arca T: recorder actions shared by the rail, the Meeting tab and the global shortcut.
 
@@ -99,7 +100,8 @@ export async function stopDictation() {
     const spoken = texts.filter(Boolean).join("\n");
     // The words are saved with the audio first, so quitting before they're used loses neither.
     await bridge.updateRecording(id, { transcript: spoken, title: m(msg("Spoken note")) });
-    if (spoken) useArcaUiStore.getState().setDictatedText(spoken);
+    if (spoken)
+      useArcaUiStore.getState().setDictatedText({ owner: currentAccount(), text: spoken });
     else toastManager.add({ type: "info", title: m(msg("I didn't hear anything.")) });
   }
   useArcaLiveStore.getState().setDictationId(null);

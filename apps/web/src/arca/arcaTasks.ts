@@ -111,14 +111,29 @@ async function uploadEach(): Promise<number> {
   const bridge = readArcaBridge();
   if (!bridge) return 0;
   let moved = 0;
+  // Arca has no idempotency key. If an earlier upload saved a task but its answer was lost,
+  // the task is already on the board: match it instead of creating it again.
+  const board = await bridge.api<Board>("GET", BOARD_PATH);
+  const existing = board.status === 200 ? board.data.tasks : [];
   for (const task of useArcaUiStore.getState().localTasks) {
+    const already = existing.find(
+      (other) =>
+        other.title === task.title && other.due === task.due && other.createdBy === board.data.me,
+    );
+    if (already) {
+      const store = useArcaUiStore.getState();
+      const meta = store.taskMeta[task.id];
+      if (meta) store.setTaskMeta(already.id, meta);
+      store.removeLocalTasks([task.id]);
+      moved += 1;
+      continue;
+    }
     const response = await bridge.api<{ task?: BoardTask }>("POST", "/api/arca/team/tasks", {
       title: task.title,
       due: task.due,
       state: task.state,
-      ...(task.sourceRef && !task.sourceRef.startsWith("local:")
-        ? { sourceRef: task.sourceRef, sourceQuote: task.sourceQuote }
-        : {}),
+      // A note written on this Mac keeps its link: "From a meeting" still opens it here.
+      ...(task.sourceRef ? { sourceRef: task.sourceRef, sourceQuote: task.sourceQuote } : {}),
     });
     const created = response.data.task;
     // Anything Arca didn't take stays on this Mac and goes up on the next sign-in.

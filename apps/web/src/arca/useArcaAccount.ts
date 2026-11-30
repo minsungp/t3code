@@ -11,8 +11,20 @@ const listeners = new Set<() => void>();
 let statusCache: ArcaStatus | null = null;
 /** Which account the cache belongs to. A sign-in, sign-out or account switch starts a new one. */
 let generation = 0;
-const accountOf = (status: ArcaStatus | null) =>
+export const accountOf = (status: ArcaStatus | null) =>
   status?.linked ? (status.email ?? "linked") : "signed-out";
+
+/** The account this Mac is using now, for data that must stay with one account. */
+export function currentAccount(): string {
+  return accountOf(statusCache);
+}
+
+/** Signing in or out always starts a new account scope, even when Arca names no email. */
+export function resetArcaAccountCache() {
+  generation += 1;
+  cache.clear();
+  emit();
+}
 
 function emit() {
   for (const listener of listeners) listener();

@@ -47,7 +47,13 @@ import {
 } from "./arcaTasks";
 import { ArcaPageHeader, ArcaSection } from "./arcaUi";
 import type { ServerMeeting } from "./meetingPipeline";
-import { refreshArcaStatus, useArcaGet } from "./useArcaAccount";
+import {
+  accountOf,
+  refreshArcaStatus,
+  resetArcaAccountCache,
+  useArcaGet,
+  useArcaStatus,
+} from "./useArcaAccount";
 import { useSendToThread } from "./useMeetingInThread";
 
 // Arca T: Home is a conversation with Arca. Arca speaks first (today's tasks, the latest
@@ -402,6 +408,7 @@ function SignInButton() {
       size="sm"
       variant="outline"
       onClick={async () => {
+        resetArcaAccountCache();
         const result = await readArcaBridge()!.signIn();
         if (!result.ok) {
           toastManager.add({
@@ -472,7 +479,10 @@ function Composer({
   const meetingRecording = recorder.recording && !dictating;
   // Spoken words wait in the store until this box takes them, so a dictation the global
   // shortcut stops lands here too.
-  const dictatedText = useArcaUiStore((state) => state.dictatedText);
+  // Only words spoken under the account in use now; another account's stay put until it's back.
+  const { status: accountStatus } = useArcaStatus();
+  const pending = useArcaUiStore((state) => state.dictatedText);
+  const dictatedText = pending && pending.owner === accountOf(accountStatus) ? pending.text : null;
   const shownText = dictatedText
     ? text.trim()
       ? `${text.trim()}\n${dictatedText}`

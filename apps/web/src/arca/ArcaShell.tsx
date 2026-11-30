@@ -15,7 +15,7 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "../components/ui/menu";
-import { refreshArcaStatus, useArcaStatus } from "./useArcaAccount";
+import { refreshArcaStatus, resetArcaAccountCache, useArcaStatus } from "./useArcaAccount";
 import { isElectron } from "../env";
 import {
   resolveShortcutCommand,
@@ -243,6 +243,7 @@ function RailSettings() {
             <MenuItem
               onClick={async () => {
                 await bridge.signOut();
+                resetArcaAccountCache();
                 await refreshArcaStatus();
               }}
             >
