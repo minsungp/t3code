@@ -31,6 +31,9 @@ interface ArcaUiState {
   setDictatedText: (dictated: { readonly owner: number; readonly text: string } | null) => void;
   /** The thread "Ask Arca" continues; a new one starts when it's gone. */
   arcaThread: { environmentId: string; threadId: string } | null;
+  /** When this Mac first sent each local task to Arca; set before the request goes out. */
+  uploadAttempts: Record<string, string>;
+  markUploadAttempt: (taskId: string, at: string) => void;
   addLocalTask: (task: BoardTask) => void;
   patchLocalTask: (id: string, patch: Partial<Pick<BoardTask, "state" | "due">>) => void;
   removeLocalTasks: (ids: ReadonlyArray<string>) => void;
@@ -64,6 +67,13 @@ export const useArcaUiStore = create<ArcaUiState>()(
       developerDetails: false,
       taskMeta: {},
       localTasks: [],
+      uploadAttempts: {},
+      markUploadAttempt: (taskId, at) =>
+        set((state) =>
+          state.uploadAttempts[taskId]
+            ? {}
+            : { uploadAttempts: { ...state.uploadAttempts, [taskId]: at } },
+        ),
       arcaThread: null,
       accountScope: 0,
       bumpAccountScope: () => set((state) => ({ accountScope: state.accountScope + 1 })),
@@ -77,7 +87,12 @@ export const useArcaUiStore = create<ArcaUiState>()(
           ),
         })),
       removeLocalTasks: (ids) =>
-        set((state) => ({ localTasks: state.localTasks.filter((task) => !ids.includes(task.id)) })),
+        set((state) => ({
+          localTasks: state.localTasks.filter((task) => !ids.includes(task.id)),
+          uploadAttempts: Object.fromEntries(
+            Object.entries(state.uploadAttempts).filter(([id]) => !ids.includes(id)),
+          ),
+        })),
       setArcaThread: (arcaThread) => set({ arcaThread }),
       lastThread: null,
       focusQuote: null,
@@ -107,7 +122,14 @@ export const useArcaUiStore = create<ArcaUiState>()(
     }),
     {
       name: "arca-t:ui:v1",
-      partialize: ({ focusQuote: _focusQuote, ...rest }) => rest,
+      // Unused dictation stays in memory: its words are already saved on disk with the recording
+      // (Meeting, "Spoken note"), so a relaunch never shows them to whoever signs in next.
+      partialize: ({
+        focusQuote: _focusQuote,
+        dictatedText: _dictatedText,
+        accountScope: _accountScope,
+        ...rest
+      }) => rest,
       storage: createJSONStorage(() =>
         resolveStorage(typeof window === "undefined" ? null : window.localStorage),
       ),

@@ -127,7 +127,11 @@ describe("uploadLocalTasks", () => {
         },
       },
     };
+    // "Already there" was sent once before and its answer was lost.
+    const saved2 = { ...saved, createdAt: "2026-11-30T12:00:05.000Z" };
+    Object.assign(saved, saved2);
     useArcaUiStore.setState({
+      uploadAttempts: { "local:a": "2026-11-30T12:00:00.000Z" },
       localTasks: [
         task("local:a", { title: "Already there", createdBy: "local" }),
         task("local:b", {
@@ -185,5 +189,40 @@ describe("uploadLocalTasks safety", () => {
     boardStatus = 200;
     expect(await uploadLocalTasks()).toBe(1);
     expect(posts).toHaveLength(1);
+  });
+});
+
+describe("uploadLocalTasks lookalikes", () => {
+  it("sends a task never sent before even when the board has one that looks the same", async () => {
+    const { useArcaUiStore } = await import("./arcaStore");
+    const { uploadLocalTasks } = await import("./arcaTasks");
+    const posts: unknown[] = [];
+    const otherDevice = task("srv-noon", {
+      title: "Call mom",
+      createdBy: "me",
+      createdAt: "2026-11-30T12:00:00.000Z",
+    });
+    (globalThis as { window?: unknown }).window = {
+      arcaBridge: {
+        api: async (method: string, _path: string, body?: unknown) => {
+          if (method === "GET") return { status: 200, data: { me: "me", tasks: [otherDevice] } };
+          posts.push(body);
+          return { status: 200, data: { task: task("srv-new") } };
+        },
+      },
+    };
+    useArcaUiStore.setState({
+      uploadAttempts: {},
+      localTasks: [
+        task("local:m", {
+          title: "Call mom",
+          createdBy: "local",
+          createdAt: "2026-11-30T11:00:00.000Z",
+        }),
+      ],
+    });
+    expect(await uploadLocalTasks()).toBe(1);
+    expect(posts).toHaveLength(1);
+    expect(useArcaUiStore.getState().uploadAttempts).toEqual({});
   });
 });

@@ -107,27 +107,33 @@ export function uploadLocalTasks(): Promise<number> {
   return uploading;
 }
 
+const store0 = () => useArcaUiStore.getState();
+
 async function uploadEach(): Promise<number> {
   const bridge = readArcaBridge();
   if (!bridge) return 0;
   let moved = 0;
-  // Arca has no idempotency key. If an earlier upload saved a task but its answer was lost,
-  // the task is already on the board: match it instead of creating it again.
+  // Arca has no idempotency key. Only a task this Mac already sent once (its answer lost) is
+  // looked up on the board, and only among tasks created after that attempt began. A task never
+  // sent is always sent: two different tasks that look alike must both survive.
   const board = await bridge.api<Board>("GET", BOARD_PATH);
   // Without the board we can't tell what's already there: keep everything here and try later.
   if (board.status !== 200) return 0;
   const existing = board.data.tasks;
   for (const task of useArcaUiStore.getState().localTasks) {
-    const already = existing.find(
-      (other) =>
-        other.title === task.title &&
-        other.due === task.due &&
-        other.createdBy === board.data.me &&
-        other.sourceRef === task.sourceRef &&
-        other.sourceQuote === task.sourceQuote &&
-        // Only a copy made from this Mac's task since it was written can be that task.
-        (other.createdAt ?? "") >= (task.createdAt ?? ""),
-    );
+    const attempt = store0().uploadAttempts[task.id];
+    const already =
+      attempt === undefined
+        ? undefined
+        : existing.find(
+            (other) =>
+              other.title === task.title &&
+              other.due === task.due &&
+              other.createdBy === board.data.me &&
+              other.sourceRef === task.sourceRef &&
+              other.sourceQuote === task.sourceQuote &&
+              (other.createdAt ?? "") >= attempt,
+          );
     if (already) {
       const store = useArcaUiStore.getState();
       const meta = store.taskMeta[task.id];
@@ -136,6 +142,8 @@ async function uploadEach(): Promise<number> {
       moved += 1;
       continue;
     }
+    // Saved before sending, so a lost answer is recognised next time.
+    store0().markUploadAttempt(task.id, new Date(Date.now() - 5000).toISOString());
     const response = await bridge.api<{ task?: BoardTask }>("POST", "/api/arca/team/tasks", {
       title: task.title,
       due: task.due,
