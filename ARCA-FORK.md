@@ -1,18 +1,18 @@
 # Arca fork of T3 Code
 
-Arca T (Arca desktop) is **an unofficial fork based on the T3 Code source code. Not affiliated with, endorsed by, or maintained by T3 Tools, Inc.**
+Arca AGI (Arca desktop) is **an unofficial fork based on the T3 Code source code. Not affiliated with, endorsed by, or maintained by T3 Tools, Inc.**
 The source is MIT-licensed (`LICENSE`, copyright T3 Tools Inc.). That license covers code only; T3 Tools' names, marks, icons and domains are not ours to use ([TRADEMARK.md](TRADEMARK.md)).
 
 - Long-lived branch: `arca/main` on `minsungp/t3code`. Upstream: `pingdotgg/t3code` `main`.
 - Forked from upstream `1ebd217d0d8b3048dee61f122f14819385b84100` (2026-11-30).
-- App: **Arca T**, bundle id `com.thezone.arca.t.desktop`, userData `~/Library/Application Support/Arca T`, URL scheme `arcat://`, macOS arm64 DMG, Developer ID signed and notarized.
-- **The product identity lives in one constant: `ARCA_PRODUCT` in `scripts/lib/arca-brand.ts`.** Change `name` there (for example to `Arca`) and rebuild. The bundle rewrite, the packager (app name, DMG, Info.plist strings, URL scheme) and the web UI (through upstream's `APP_BASE_NAME`) all read it.
+- App: **Arca AGI.app** (shown as **Arca** inside the UI), bundle id `com.thezone.arca.t.desktop`, userData `~/Library/Application Support/Arca AGI`, URL scheme `arcat://`, macOS arm64 DMG, Developer ID signed and notarized.
+- **The product identity lives in one constant: `ARCA_PRODUCT` in `scripts/lib/arca-brand.ts`.** It has two names: `productName` (`Arca AGI`: .app, DMG, dock, userData; never `Arca`, which is the Swift app in /Applications) and `displayName` (`Arca`: wordmark, window title, About heading). Change them there and rebuild. The bundle rewrite, the packager (app name, DMG, Info.plist strings, URL scheme) and the web UI (through upstream's `APP_BASE_NAME`) all read it.
 
 ## How the rebrand works
 
 Most of the rebrand happens at **build time**, not in upstream source. `scripts/lib/arca-brand.ts` is a Vite/Rolldown plugin on the web, server and desktop bundles. It:
 
-1. Rewrites user-visible names in built code: `T3 Code` and bare prose `T3` become `ARCA_PRODUCT.name`, and `T3 Connect` becomes `Relay`. `T3 Chat` and `T3 Tools` stay, since they name T3's separate product and company. Code identifiers such as `T3.workflow` are left alone.
+1. Rewrites user-visible names in built code: `T3 Code` and bare prose `T3` become `ARCA_PRODUCT.displayName`, and `T3 Connect` becomes `Relay`. `T3 Chat` and `T3 Tools` stay, since they name T3's separate product and company. Code identifiers such as `T3.workflow` are left alone.
 2. Re-keys the GT translation catalogs. Keys are hashes of the English source, so every renamed English string gets its new hash and its translations are renamed too (Korean, Japanese and the rest keep working).
 3. Swaps the isolation constants (table below).
 4. **Fails the desktop or server build** when a rule marked `required` no longer matches upstream source. A silent upstream rename can't quietly undo the isolation.
@@ -21,14 +21,14 @@ The plugin runs only in builds (`apply: "build"`). Dev servers and upstream test
 
 ### Isolation from an installed T3 Code
 
-| What | Upstream | Arca T | Rule |
+| What | Upstream | Arca AGI | Rule |
 | --- | --- | --- | --- |
 | Data home (server DB, settings, logs) | `~/.t3` | `~/.arca-t` | `DesktopStatePaths.ts` |
-| Electron userData | `…/Application Support/t3code-v2` | `…/Application Support/Arca T` | `DesktopUserData.ts` |
+| Electron userData | `…/Application Support/t3code-v2` | `…/Application Support/Arca AGI` | `DesktopUserData.ts` |
 | Legacy profile import | `T3 Code (Alpha)`, `t3code` | none | `DesktopLegacyLocalStorage.ts` |
 | App URL scheme | `t3code://`, `t3code-dev://` | `arcat://`, `arcat-dev://` (`arca://` belongs to the native Arca app) | `ElectronProtocol.ts`, `httpCors.ts`, `remote.ts`, `promptLinks.ts`, `codexAuthHandoff.ts`, `providerAuthReturnUrl.ts` |
 | App id / user model id | `com.t3tools.t3code` | `com.thezone.arca.t.desktop` | `DesktopEnvironment.ts`, packager |
-| Window title, menus, keychain Safe Storage name | `T3 Code (Beta)` | `Arca T` | `DesktopEnvironment.ts`, `DesktopAppIdentity.ts` |
+| Window title, About heading, keychain Safe Storage name | `T3 Code (Beta)` | `Arca` (the .app, dock and DMG are `Arca AGI`) | `DesktopEnvironment.ts`, `DesktopAppIdentity.ts` |
 | macOS About panel | version only | adds the unofficial-fork + MIT notice (`credits`) | `DesktopAppIdentity.ts` |
 | First backend port tried | 3773 | 3873 (both scan upward) | `DesktopApp.ts` |
 | `t3` CLI shim on first launch | installed into `~/.local/bin` | never (would shadow T3 Code's `t3`) | `DesktopCliCommand.ts` |

@@ -7,14 +7,17 @@ import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
 /**
- * The ONE place the product identity lives. Flip `name` (and the ids if wanted) to rename the app;
+ * The ONE place the product identity lives. Flip `productName`/`displayName` (and the ids if wanted) to rename the app;
  * the bundle rewrite, the packager and the web UI (via upstream's APP_BASE_NAME) all read it.
  */
 export const ARCA_PRODUCT = {
-  name: "Arca T",
-  appId: "com.thezone.arca.t.desktop",
+  /** File and system name: the .app bundle, DMG, dock, userData. Must not be "Arca": /Applications/Arca.app is the Swift app. */
+  productName: "Arca AGI",
+  /** Name shown inside the UI: wordmark, window title, About heading. */
+  displayName: "Arca",
+  appId: "com.thezone.arca.t.desktop", // kept from the Arca T build
   /** Electron userData folder under ~/Library/Application Support. */
-  userDataDir: "Arca T",
+  userDataDir: "Arca AGI",
   /** App URL scheme; dev builds use `${scheme}-dev`. `arca://` belongs to the native Arca app. */
   scheme: "arcat",
   /** Server data home, instead of T3 Code's ~/.t3. */
@@ -61,16 +64,16 @@ export const ARCA_BRAND_RULES: ReadonlyArray<Rule> = [
   // Upstream analytics report to T3 Tools. Off unless T3CODE_TELEMETRY_ENABLED=1.
   { from: "const enabledByDefault = !isCiEnvironment(hostEnvironment);", to: "const enabledByDefault = false;", required: ["server"] },
   // Links that would send users to T3's site.
-  { from: "[T3 Code](https://t3.codes)", to: P.name },
+  { from: "[T3 Code](https://t3.codes)", to: P.displayName },
   { from: "https://t3.codes/download", to: P.repoUrl },
   { from: "https://t3.codes/privacy-policy", to: `${P.repoUrl}/blob/arca/main/ARCA-FORK.md` },
   // Names. "T3 Tools" and "T3 Chat" stay: factual references to the company and its product.
-  { from: "T3 Code", to: P.name },
-  { from: "T3-Code", to: P.name },
+  { from: "T3 Code", to: P.displayName },
+  { from: "T3-Code", to: P.displayName },
   { from: "T3 Connect", to: "Relay" },
   { from: "T3-Connect", to: "Relay" },
   // Bare "T3" in prose only: not identifiers (`T3:`, `T3.workflow`, `[T3.Env]`) or T3's company/product.
-  { from: /(?<=^|\\n|[^\w.$[])T3(?![\w.$:\]]|[ -]?(?:Chat|Tools)\b)/g, to: P.name },
+  { from: /(?<=^|\\n|[^\w.$[])T3(?![\w.$:\]]|[ -]?(?:Chat|Tools)\b)/g, to: P.displayName },
 ];
 
 /** The DMG background: T3's mark becomes the product name in the system font. */
@@ -78,9 +81,9 @@ export function rebrandDmgBackground(svg: string): string {
   const mark = /  <!-- Official mark[\s\S]*?<\/svg>\n/;
   if (!mark.test(svg)) throw new Error("Arca brand: the T3 mark in the DMG background moved upstream; update rebrandDmgBackground.");
   return rebrandText(
-    svg.replace(
+    svg.replace("Drag T3 Code into Applications.", `Drag ${P.productName} into Applications.`).replace(
       mark,
-      `  <text x="32" y="40" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="18" font-weight="500" fill="#303034">${P.name}</text>\n`,
+      `  <text x="32" y="40" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="18" font-weight="500" fill="#303034">${P.displayName}</text>\n`,
     ),
   );
 }
