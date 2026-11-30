@@ -58,7 +58,11 @@ export const ARCA_BRAND_RULES: ReadonlyArray<Rule> = [
   { from: "displayName: `${APP_BASE_NAME} (${stageLabel})`,", to: 'displayName: stageLabel === "Beta" ? APP_BASE_NAME : `${APP_BASE_NAME} (${stageLabel})`,', required: ["desktop"] },
   { from: "`${environment.branding.baseName} ${environment.branding.stageLabel}`,", to: 'environment.branding.stageLabel === "Beta" ? environment.branding.baseName : `${environment.branding.baseName} ${environment.branding.stageLabel}`,', required: ["desktop"] },
   // The macOS About panel carries the unofficial-fork statement and the MIT notice.
-  { from: "applicationName: environment.displayName,", to: `applicationName: environment.displayName,\n      credits: ${JSON.stringify(ARCA_LEGAL_NOTICE)},`, required: ["desktop"] },
+  // "T" is written as \u0054 so the later name rules can't rewrite the attribution itself.
+  { from: "applicationName: environment.displayName,", to: `applicationName: environment.displayName,\n      credits: ${JSON.stringify(ARCA_LEGAL_NOTICE).replaceAll("T3", "\\u00543")},`, required: ["desktop"] },
+  // Analytics are off (rule below), so drop upstream's "collects usage data" notices.
+  { from: "function TelemetryNotice({ environmentId }: { readonly environmentId: EnvironmentId }) {", to: "function TelemetryNotice({ environmentId }: { readonly environmentId: EnvironmentId }) {\n  if (environmentId) return null;" },
+  { from: '"How we handle your data, including the pseudonymous product usage data T3 Code collects."', to: '"How we handle your data. This build sends no product usage data."' },
   // Never install a `t3` command on first launch: it would shadow an installed T3 Code's CLI.
   { from: "if (!environment.isPackaged || (yield* exists(firstLaunchMarker))) return;", to: "return;", required: ["desktop"] },
   // Upstream analytics report to T3 Tools. Off unless T3CODE_TELEMETRY_ENABLED=1.
