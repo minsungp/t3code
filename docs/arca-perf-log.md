@@ -41,3 +41,14 @@ Attempt 1, same session, upstream rebuilt alongside (ms, p50 [min–max], raw):
 Warm interactive −52% vs upstream; cold −26% (target −30% not met yet). 15 of 16 measured launches reached the instant Home
 text box first; one cold launch reached the real Home first. Server-ready is unchanged, as expected: the change only stops the
 first screen waiting for it. Cold is now dominated by the renderer loading its code (instant Home paints when the entry chunk has run).
+
+Attempt 1 re-measured on the exact PR commit (`fa60e7e5b9`, rebased on `arca/main` after #5), new session:
+
+| App | Mode | paint | interactive | server ready |
+| --- | --- | --- | --- | --- |
+| Upstream T3 | warm | 437 [399–443] | 1092 [1080–1097] `1087 1095 1092 1080 1083 1094 1097` | 799 [787–803] |
+| Arca | warm | 434 [404–443] | **517** [508–529] `517 517 508 511 524 529 519` | 801 [800–835] |
+| Upstream T3 | cold | 1640 [1473–1684] | 2288 [2159–2348] `2289 2288 2159 2291 2348 2264 2266` | 1948 [1837–2025] |
+| Arca | cold | 1636 [1492–1842] | **1783** [1622–1985] `1829 1783 1749 1834 1622 1985 1764` | 1970 [1802–2203] |
+
+Warm −53%, cold −22% (cold varies between sessions; both sessions put Arca well below upstream). 0 renderer exceptions on launch.
