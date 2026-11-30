@@ -142,8 +142,9 @@ async function uploadEach(): Promise<number> {
       moved += 1;
       continue;
     }
-    // Saved before sending, so a lost answer is recognised next time.
-    store0().markUploadAttempt(task.id, new Date(Date.now() - 5000).toISOString());
+    // Saved before sending, so a lost answer is recognised next time. Not backdated: if the
+    // server clock runs behind, the worst case is a duplicate, never a lost task.
+    store0().markUploadAttempt(task.id, new Date().toISOString());
     const response = await bridge.api<{ task?: BoardTask }>("POST", "/api/arca/team/tasks", {
       title: task.title,
       due: task.due,
@@ -152,7 +153,10 @@ async function uploadEach(): Promise<number> {
       ...(task.sourceRef ? { sourceRef: task.sourceRef, sourceQuote: task.sourceQuote } : {}),
     });
     const created = response.data.task;
-    // Anything Arca didn't take stays on this Mac and goes up on the next sign-in.
+    // Anything Arca didn't take stays on this Mac and goes up on the next sign-in. Arca answered,
+    // so nothing was saved: forget the attempt, and the next try sends it again without matching.
+    if (response.status !== 0 && (response.status !== 200 || !created))
+      store0().clearUploadAttempt(task.id);
     if (response.status !== 200 || !created) continue;
     const store = useArcaUiStore.getState();
     const meta = store.taskMeta[task.id];

@@ -34,6 +34,7 @@ interface ArcaUiState {
   /** When this Mac first sent each local task to Arca; set before the request goes out. */
   uploadAttempts: Record<string, string>;
   markUploadAttempt: (taskId: string, at: string) => void;
+  clearUploadAttempt: (taskId: string) => void;
   addLocalTask: (task: BoardTask) => void;
   patchLocalTask: (id: string, patch: Partial<Pick<BoardTask, "state" | "due">>) => void;
   removeLocalTasks: (ids: ReadonlyArray<string>) => void;
@@ -68,6 +69,11 @@ export const useArcaUiStore = create<ArcaUiState>()(
       taskMeta: {},
       localTasks: [],
       uploadAttempts: {},
+      clearUploadAttempt: (taskId) =>
+        set((state) => {
+          const { [taskId]: _gone, ...rest } = state.uploadAttempts;
+          return { uploadAttempts: rest };
+        }),
       markUploadAttempt: (taskId, at) =>
         set((state) =>
           state.uploadAttempts[taskId]
@@ -130,6 +136,13 @@ export const useArcaUiStore = create<ArcaUiState>()(
         accountScope: _accountScope,
         ...rest
       }) => rest,
+      // Also on load: a value an older build saved is dropped, never restored.
+      merge: (persisted, current) => ({
+        ...current,
+        ...(persisted as Partial<ArcaUiState>),
+        dictatedText: null,
+        accountScope: 0,
+      }),
       storage: createJSONStorage(() =>
         resolveStorage(typeof window === "undefined" ? null : window.localStorage),
       ),

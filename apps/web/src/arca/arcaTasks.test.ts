@@ -226,3 +226,51 @@ describe("uploadLocalTasks lookalikes", () => {
     expect(useArcaUiStore.getState().uploadAttempts).toEqual({});
   });
 });
+
+describe("uploadLocalTasks failed answers", () => {
+  it("forgets an attempt Arca refused, so a lookalike can't stand in for it later", async () => {
+    const { useArcaUiStore } = await import("./arcaStore");
+    const { uploadLocalTasks } = await import("./arcaTasks");
+    const posts: unknown[] = [];
+    let postStatus = 503;
+    const lookalike = task("srv-other", {
+      title: "Pay rent",
+      createdBy: "me",
+      createdAt: "2999-01-01T00:00:00.000Z",
+    });
+    (globalThis as { window?: unknown }).window = {
+      arcaBridge: {
+        api: async (method: string, _path: string, body?: unknown) => {
+          if (method === "GET") return { status: 200, data: { me: "me", tasks: [lookalike] } };
+          posts.push(body);
+          return postStatus === 200
+            ? { status: 200, data: { task: task("srv-mine") } }
+            : { status: postStatus, data: {} };
+        },
+      },
+    };
+    useArcaUiStore.setState({
+      uploadAttempts: {},
+      localTasks: [task("local:r", { title: "Pay rent", createdBy: "local" })],
+    });
+    expect(await uploadLocalTasks()).toBe(0);
+    expect(useArcaUiStore.getState().uploadAttempts).toEqual({});
+    postStatus = 200;
+    expect(await uploadLocalTasks()).toBe(1);
+    expect(posts).toHaveLength(2);
+  });
+
+  it("never restores unused dictation from an older save", async () => {
+    const { useArcaUiStore } = await import("./arcaStore");
+    window.localStorage?.setItem(
+      "arca-t:ui:v1",
+      JSON.stringify({
+        state: { dictatedText: { owner: 3, text: "secret" }, accountScope: 3 },
+        version: 0,
+      }),
+    );
+    await useArcaUiStore.persist.rehydrate();
+    expect(useArcaUiStore.getState().dictatedText).toBeNull();
+    expect(useArcaUiStore.getState().accountScope).toBe(0);
+  });
+});
