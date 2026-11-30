@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { useLocation, useParams } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { FolderIcon, HouseIcon, MicIcon, SlidersHorizontalIcon, SquareIcon } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { Button } from "../components/ui/button";
 import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";
@@ -30,6 +30,7 @@ import { refreshRecordings, toggleRecording } from "./arcaRecorder";
 import { useArcaLiveStore, useArcaUiStore, type ArcaRailTab } from "./arcaStore";
 import { ArcaHome } from "./ArcaHome";
 import { ArcaMeeting } from "./ArcaMeeting";
+import { INSTANT_HOME_OK_KEY } from "./instantHome";
 
 // Arca T: the left-most rail (Home, Meeting, Projects) and the pages it opens. T3 stays mounted
 // under Home and Meeting, so its thread shortcuts keep working; a thread shortcut or any
@@ -44,13 +45,17 @@ export function ArcaShell({ enabled, children }: { enabled: boolean; children: R
   const params = useParams({ strict: false });
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const contentRef = useRef<HTMLDivElement>(null);
-  const [firstPathname] = useState(pathname);
+  const lastPathname = useRef(pathname);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the rail tab lives in a persisted store; any navigation (a thread opened from anywhere) brings Projects forward
   useEffect(() => {
     const threadRef = resolveThreadRouteRef(params);
     if (threadRef) useArcaUiStore.getState().setLastThread(threadRef);
-    if (pathname !== firstPathname) useArcaUiStore.getState().setTab("projects");
-  }, [pathname, firstPathname, params]);
+    const previous = lastPathname.current;
+    lastPathname.current = pathname;
+    // The index route opens a draft by itself; only a navigation the user made leaves Home.
+    const autoDraft = previous === "/" && pathname.startsWith("/draft/");
+    if (pathname !== previous && !autoDraft) useArcaUiStore.getState().setTab("projects");
+  }, [pathname, params]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window keydown listener: a thread shortcut on Home or Meeting also brings Projects forward
   useEffect(() => {
@@ -106,6 +111,14 @@ export function ArcaShell({ enabled, children }: { enabled: boolean; children: R
     return () => window.removeEventListener("resize", sync);
   }, [enabled]);
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- records in localStorage that this window reached the app shell, so the next launch may paint Home before the server answers
+  useEffect(() => {
+    if (!enabled) return;
+    try {
+      localStorage.setItem(INSTANT_HOME_OK_KEY, "1");
+    } catch {}
+  }, [enabled]);
+
   if (!enabled) return <>{children}</>;
   return (
     <div className="flex h-dvh min-h-0 w-full" data-arca-shell="">
@@ -123,7 +136,7 @@ export function ArcaShell({ enabled, children }: { enabled: boolean; children: R
   );
 }
 
-function ArcaRail({ tab, onTab }: { tab: ArcaRailTab; onTab: (tab: ArcaRailTab) => void }) {
+export function ArcaRail({ tab, onTab }: { tab: ArcaRailTab; onTab: (tab: ArcaRailTab) => void }) {
   const gt = useGT();
   const recorder = useArcaLiveStore((state) => state.recorder);
   const bridge = readArcaBridge();
