@@ -879,10 +879,8 @@ const resolveGitCommitHash = Effect.fn("resolveGitCommitHash")(function* (repoRo
     })),
   );
 
-  if (result.exitCode !== 0) {
-    return "unknown";
-  }
-  const hash = result.stdout.trim();
+  // Arca: a build from a copy without .git names its commit through ARCA_BUILD_COMMIT.
+  const hash = (result.exitCode === 0 ? result.stdout : (process.env.ARCA_BUILD_COMMIT ?? "")).trim();
   if (!/^[0-9a-f]{7,40}$/i.test(hash)) {
     return "unknown";
   }

@@ -42,31 +42,82 @@ interface Rule {
 /** Applied in order: exact code first, then specific phrases, then general ones. */
 export const ARCA_BRAND_RULES: ReadonlyArray<Rule> = [
   // Isolation from an installed T3 Code: data, profile, deep links, port, app id, analytics.
-  { from: 'input.joinPath(input.homeDirectory, ".t3")', to: `input.joinPath(input.homeDirectory, ${JSON.stringify(P.homeDir)})`, required: ["desktop"] },
-  { from: '{ current: "t3code-v2", legacy: "T3 Code (Alpha)" }', to: `{ current: ${JSON.stringify(P.userDataDir)}, legacy: ${JSON.stringify(P.userDataDir)} }`, required: ["desktop"] },
-  { from: 'const V1_PROFILE_NAMES = ["T3 Code (Alpha)", "t3code"];', to: "const V1_PROFILE_NAMES: string[] = [];", required: ["desktop"] },
-  { from: 'const DESKTOP_PRODUCTION_SCHEME = "t3code";', to: `const DESKTOP_PRODUCTION_SCHEME = ${JSON.stringify(P.scheme)};`, required: ["desktop"] },
-  { from: 'development ? "t3code-dev" : "t3code"', to: `development ? "${P.scheme}-dev" : "${P.scheme}"` },
+  {
+    from: 'input.joinPath(input.homeDirectory, ".t3")',
+    to: `input.joinPath(input.homeDirectory, ${JSON.stringify(P.homeDir)})`,
+    required: ["desktop"],
+  },
+  {
+    from: '{ current: "t3code-v2", legacy: "T3 Code (Alpha)" }',
+    to: `{ current: ${JSON.stringify(P.userDataDir)}, legacy: ${JSON.stringify(P.userDataDir)} }`,
+    required: ["desktop"],
+  },
+  {
+    from: 'const V1_PROFILE_NAMES = ["T3 Code (Alpha)", "t3code"];',
+    to: "const V1_PROFILE_NAMES: string[] = [];",
+    required: ["desktop"],
+  },
+  {
+    from: 'const DESKTOP_PRODUCTION_SCHEME = "t3code";',
+    to: `const DESKTOP_PRODUCTION_SCHEME = ${JSON.stringify(P.scheme)};`,
+    required: ["desktop"],
+  },
+  {
+    from: 'development ? "t3code-dev" : "t3code"',
+    to: `development ? "${P.scheme}-dev" : "${P.scheme}"`,
+  },
   { from: 'scheme = "t3code"', to: `scheme = "${P.scheme}"` },
   { from: "/^t3code(?:-[a-z]+)?:$/", to: `/^${P.scheme}(?:-[a-z]+)?:$/` },
   { from: '"t3code:"', to: `"${P.scheme}:"` },
   { from: "t3code-dev", to: `${P.scheme}-dev` },
   { from: "t3code://", to: `${P.scheme}://` },
   { from: "com.t3tools.t3code", to: P.appId, required: ["desktop"] },
-  { from: "const DEFAULT_DESKTOP_BACKEND_PORT = 3773;", to: `const DEFAULT_DESKTOP_BACKEND_PORT = ${P.firstPort};`, required: ["desktop"] },
+  {
+    from: "const DEFAULT_DESKTOP_BACKEND_PORT = 3773;",
+    to: `const DEFAULT_DESKTOP_BACKEND_PORT = ${P.firstPort};`,
+    required: ["desktop"],
+  },
   // Window title, menus ("About Arca T") and the keychain Safe Storage name use the plain name.
-  { from: "displayName: `${APP_BASE_NAME} (${stageLabel})`,", to: 'displayName: stageLabel === "Beta" ? APP_BASE_NAME : `${APP_BASE_NAME} (${stageLabel})`,', required: ["desktop"] },
-  { from: "`${environment.branding.baseName} ${environment.branding.stageLabel}`,", to: 'environment.branding.stageLabel === "Beta" ? environment.branding.baseName : `${environment.branding.baseName} ${environment.branding.stageLabel}`,', required: ["desktop"] },
+  {
+    from: "displayName: `${APP_BASE_NAME} (${stageLabel})`,",
+    to: 'displayName: stageLabel === "Beta" ? APP_BASE_NAME : `${APP_BASE_NAME} (${stageLabel})`,',
+    required: ["desktop"],
+  },
+  {
+    from: "`${environment.branding.baseName} ${environment.branding.stageLabel}`,",
+    to: 'environment.branding.stageLabel === "Beta" ? environment.branding.baseName : `${environment.branding.baseName} ${environment.branding.stageLabel}`,',
+    required: ["desktop"],
+  },
   // The macOS About panel carries the unofficial-fork statement and the MIT notice.
   // "T" is written as \u0054 so the later name rules can't rewrite the attribution itself.
-  { from: "applicationName: environment.displayName,", to: `applicationName: environment.displayName,\n      credits: ${JSON.stringify(ARCA_LEGAL_NOTICE).replaceAll("T3", "\\u00543")},`, required: ["desktop"] },
+  // `copyright` is the line AppKit sets small, centered and grey under the version; `credits`
+  // would be a large left-aligned text block.
+  {
+    from: "applicationName: environment.displayName,",
+    to: `applicationName: environment.displayName,\n      copyright: ${JSON.stringify(ARCA_LEGAL_NOTICE).replaceAll("T3", "\\u00543")},`,
+    required: ["desktop"],
+  },
   // Analytics are off (rule below), so drop upstream's "collects usage data" notices.
-  { from: "function TelemetryNotice({ environmentId }: { readonly environmentId: EnvironmentId }) {", to: "function TelemetryNotice({ environmentId }: { readonly environmentId: EnvironmentId }) {\n  if (environmentId) return null;" },
-  { from: '"How we handle your data, including the pseudonymous product usage data T3 Code collects."', to: '"How we handle your data. This build sends no product usage data."' },
+  {
+    from: "function TelemetryNotice({ environmentId }: { readonly environmentId: EnvironmentId }) {",
+    to: "function TelemetryNotice({ environmentId }: { readonly environmentId: EnvironmentId }) {\n  if (environmentId) return null;",
+  },
+  {
+    from: '"How we handle your data, including the pseudonymous product usage data T3 Code collects."',
+    to: '"How we handle your data. This build sends no product usage data."',
+  },
   // Never install a `t3` command on first launch: it would shadow an installed T3 Code's CLI.
-  { from: "if (!environment.isPackaged || (yield* exists(firstLaunchMarker))) return;", to: "return;", required: ["desktop"] },
+  {
+    from: "if (!environment.isPackaged || (yield* exists(firstLaunchMarker))) return;",
+    to: "return;",
+    required: ["desktop"],
+  },
   // Upstream analytics report to T3 Tools. Off unless T3CODE_TELEMETRY_ENABLED=1.
-  { from: "const enabledByDefault = !isCiEnvironment(hostEnvironment);", to: "const enabledByDefault = false;", required: ["server"] },
+  {
+    from: "const enabledByDefault = !isCiEnvironment(hostEnvironment);",
+    to: "const enabledByDefault = false;",
+    required: ["server"],
+  },
   // Links that would send users to T3's site.
   { from: "[T3 Code](https://t3.codes)", to: P.displayName },
   { from: "https://t3.codes/download", to: P.repoUrl },
@@ -83,12 +134,17 @@ export const ARCA_BRAND_RULES: ReadonlyArray<Rule> = [
 /** The DMG background: T3's mark becomes the product name in the system font. */
 export function rebrandDmgBackground(svg: string): string {
   const mark = /  <!-- Official mark[\s\S]*?<\/svg>\n/;
-  if (!mark.test(svg)) throw new Error("Arca brand: the T3 mark in the DMG background moved upstream; update rebrandDmgBackground.");
+  if (!mark.test(svg))
+    throw new Error(
+      "Arca brand: the T3 mark in the DMG background moved upstream; update rebrandDmgBackground.",
+    );
   return rebrandText(
-    svg.replace("Drag T3 Code into Applications.", `Drag ${P.productName} into Applications.`).replace(
-      mark,
-      `  <text x="32" y="40" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="18" font-weight="500" fill="#303034">${P.displayName}</text>\n`,
-    ),
+    svg
+      .replace("Drag T3 Code into Applications.", `Drag ${P.productName} into Applications.`)
+      .replace(
+        mark,
+        `  <text x="32" y="40" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="18" font-weight="500" fill="#303034">${P.displayName}</text>\n`,
+      ),
   );
 }
 
@@ -125,7 +181,9 @@ type HashSource = (input: { source: unknown; dataFormat: "ICU" | "JSX" }) => str
 let hashSource: HashSource | undefined;
 function loadHashSource(): HashSource {
   if (hashSource) return hashSource;
-  const fromDesktop = NodeModule.createRequire(NodePath.join(REPO_ROOT, "apps/desktop/package.json"));
+  const fromDesktop = NodeModule.createRequire(
+    NodePath.join(REPO_ROOT, "apps/desktop/package.json"),
+  );
   const fromGt = NodeModule.createRequire(fromDesktop.resolve("gt-i18n"));
   hashSource = (fromGt("generaltranslation/id") as { hashSource: HashSource }).hashSource;
   return hashSource;
@@ -143,7 +201,9 @@ export function rekeyCatalog(
   const renamed = new Map<string, string>();
   for (const [key, source] of Object.entries(english)) {
     if (!needsRebrand(JSON.stringify(source))) continue;
-    const dataFormat = (["ICU", "JSX"] as const).find((f) => hash({ source, dataFormat: f }) === key);
+    const dataFormat = (["ICU", "JSX"] as const).find(
+      (f) => hash({ source, dataFormat: f }) === key,
+    );
     if (dataFormat) renamed.set(key, hash({ source: rebrandDeep(source), dataFormat }));
   }
   return Object.fromEntries(

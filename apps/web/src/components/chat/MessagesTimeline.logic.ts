@@ -572,6 +572,8 @@ type MessagesTimelineRowContent =
       runId?: RunId | null;
       groupId: string;
       hiddenCount: number;
+      /** Arca T: the collapsed group's entries, for its plain one-line summary. */
+      groupedEntries: WorkLogEntry[];
       expanded: boolean;
       summary: string;
       summaryKind: ToolGroupSummaryKind;
@@ -2175,6 +2177,7 @@ export function deriveMessagesTimelineRows(
             runId: timelineEntry.entry.runId ?? null,
             groupId,
             hiddenCount: visibleGroupedEntries.length,
+            groupedEntries: visibleGroupedEntries,
             expanded,
             summary:
               singleEntry !== null && !workLogEntryIsToolLike(singleEntry)
@@ -2898,6 +2901,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.hiddenCount === bw.hiddenCount &&
         a.expanded === bw.expanded &&
         a.summary === bw.summary &&
+        Equal.equals(a.groupedEntries, bw.groupedEntries) &&
         a.summaryKind === bw.summaryKind &&
         a.toolSurface === bw.toolSurface &&
         Equal.equals(a.toolIcon, bw.toolIcon) &&
