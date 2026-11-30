@@ -27,7 +27,8 @@ shell bootstraps, which puts first interactive about 270 ms after backend ready.
 
 | # | Change | before p50 (warm / cold interactive) | after p50 | kept? |
 | --- | --- | --- | --- | --- |
-| 1 | Instant Home: paint Home from the last snapshot in its own root before the server answers; hand over to the real Home | 1083 / 2325 | 521 / 2038 | kept |
+| 1 | Instant Home: paint Home from the last snapshot in its own root before the server answers; hand over to the real Home | 1083 / 2325 | 521 / 2038 | kept (#6) |
+| 2 | Skip forking the backend-recovery helper when no record was left behind (a clean quit leaves none) | 523 / 1811 | 487 / 1685 | kept |
 
 Attempt 1, same session, upstream rebuilt alongside (ms, p50 [min–max], raw):
 
@@ -52,3 +53,19 @@ Attempt 1 re-measured on the exact PR commit (`fa60e7e5b9`, rebased on `arca/mai
 | Arca | cold | 1636 [1492–1842] | **1783** [1622–1985] `1829 1783 1749 1834 1622 1985 1764` | 1970 [1802–2203] |
 
 Warm −53%, cold −22% (cold varies between sessions; both sessions put Arca well below upstream). 0 renderer exceptions on launch.
+
+Attempt 2, same session, upstream + attempt 1 + attempt 2 side by side (ms, p50 [min–max], raw):
+
+| App | Mode | paint | interactive | server ready |
+| --- | --- | --- | --- | --- |
+| Upstream T3 | warm | 442 [400–446] | 1094 [1083–1103] `1084 1095 1083 1103 1094 1083 1096` | 808 [790–816] |
+| Arca, attempt 1 | warm | 403 [397–442] | 523 [520–532] `526 520 523 520 532 523 523` | 801 [798–809] |
+| Arca, attempt 2 | warm | **382** [362–405] | **487** [475–504] `489 487 484 484 475 504 493` | 771 [752–790] |
+| Upstream T3 | cold | 1688 [1548–1767] | 2345 [2230–2387] `2387 2354 2370 2278 2345 2264 2230` | 2009 [1887–2043] |
+| Arca, attempt 1 | cold | 1679 [1601–1727] | 1811 [1739–1856] `1739 1852 1811 1821 1801 1856 1795` | 1973 [1919–2151] |
+| Arca, attempt 2 | cold | **1560** [1476–1624] | **1685** [1618–1767] `1685 1618 1712 1767 1658 1652 1694` | 1859 [1818–2001] |
+
+Attempt 2 vs attempt 1: warm −7%, cold −7%; warm ranges do not overlap. Against upstream: warm interactive −55%, cold −28%.
+The recovery helper (`fork` of `DesktopBackendRecoveryWorker.cjs`, about 50 ms) sat on the critical path before the backend spawn.
+Cold phase split (3 runs): Electron reaches our main code at ≈1170–1290 ms, window created ≈1440–1590, instant Home ≈1700–1840;
+more than half of a cold launch passes before any Arca or T3 code runs.
