@@ -54,7 +54,7 @@ Keep this list exact. Each upstream sync PR should still show every change below
 | `apps/web/src/components/settings/SettingsPanels.tsx` | About → Legal: unofficial-fork statement, MIT notice, link to `LICENSE`. |
 | `apps/web/src/index.css` | One block at the end: accent `#e8572a` in light and dark. Fonts unchanged (system / SF Pro, Inter Variable fallback, SF Mono). |
 | `scripts/lib/brand-assets.ts` | Production icon paths point at `assets/arca/`. |
-| `scripts/build-desktop-artifact.ts` | Reads `ARCA_PRODUCT` for app id, product name, artifact name, macOS protocol and Info.plist usage strings, package description/homepage/author; rewrites the staged DMG background (T3 mark becomes the product name); passkey signing only runs when `T3CODE_MACOS_PROVISIONING_PROFILE` is set. Linux settings stay upstream (Mac only for now). |
+| `scripts/build-desktop-artifact.ts` | Ships `LICENSE` in `Arca AGI.app/Contents/Resources/LICENSE`; signs the DMG itself (`dmg.sign`). Reads `ARCA_PRODUCT` for app id, product name, artifact name, macOS protocol and Info.plist usage strings, package description/homepage/author; rewrites the staged DMG background (T3 mark becomes the product name); passkey signing only runs when `T3CODE_MACOS_PROVISIONING_PROFILE` is set. Linux settings stay upstream (Mac only for now). |
 | `scripts/build-desktop-artifact.test.ts` | Two expectations read `ARCA_PRODUCT.appId`. |
 
 Arca-only files (no upstream counterpart): `ARCA-FORK.md`, `scripts/lib/arca-brand.ts`, `assets/arca/*` (from the Arca macOS app icon), `apps/desktop/resources/entitlements.mac.plist` (electron-builder picks it up by default; same runtime entitlements as upstream's passkey template), `.github/workflows/arca-upstream-sync.yml`.
@@ -92,6 +92,8 @@ CSC_LINK=<p12> CSC_KEY_PASSWORD=<pw> CSC_NAME="Minsung Park (Q85V836Q45)" \
 APPLE_API_KEY=~/.appstoreconnect/private_keys/AuthKey_D3CFFDDQFB.p8 \
 APPLE_API_KEY_ID=D3CFFDDQFB APPLE_API_ISSUER=14e5aa60-5bc9-474f-8217-077735364dbe \
 node scripts/build-desktop-artifact.ts --platform mac --target dmg --arch arm64 --signed
+# then notarize and staple the DMG itself (electron-builder only notarizes the .app)
+xcrun notarytool submit release/*.dmg --key ... --key-id ... --issuer ... --wait && xcrun stapler staple release/*.dmg
 ```
 
 Leave `T3CODE_DESKTOP_UPDATE_REPOSITORY` and `GITHUB_REPOSITORY` unset (no update feed).
