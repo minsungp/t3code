@@ -33,9 +33,9 @@ The plugin runs only in builds (`apply: "build"`). Dev servers and upstream test
 | First backend port tried | 3773 | 3873 (both scan upward) | `DesktopApp.ts` |
 | `t3` CLI shim on first launch | installed into `~/.local/bin` | never (would shadow T3 Code's `t3`) | `DesktopCliCommand.ts` |
 | Product analytics to `ingest.t3.codes` | on by default | off unless `T3CODE_TELEMETRY_ENABLED=1` | `AnalyticsService.ts` |
-| Auto-update feed | GitHub releases of pingdotgg/t3code | none (`app-update.yml` is not generated) | see below |
+| Auto-update feed | GitHub releases of pingdotgg/t3code | GitHub releases of minsungp/t3code, Arca's own `1.x` versions | `docs/arca-release.md` |
 
-Update feed: `scripts/build-desktop-artifact.ts` adds a GitHub feed only when `T3CODE_DESKTOP_UPDATE_REPOSITORY` or `GITHUB_REPOSITORY` is set. Arca builds run locally on the Mac Studio with both unset, so the packaged app has no `app-update.yml` and the updater reports "no update feed is configured". Never set those variables until Arca has its own feed.
+Update feed: `scripts/arca/release.sh` sets `T3CODE_DESKTOP_UPDATE_REPOSITORY=minsungp/t3code` and Arca's version from `scripts/arca/release.json`, so every release build carries an `app-update.yml` for Arca's own feed. See `docs/arca-release.md`.
 
 ## Upstream files touched, and why
 
@@ -96,7 +96,7 @@ node scripts/build-desktop-artifact.ts --platform mac --target dmg --arch arm64 
 xcrun notarytool submit release/*.dmg --key ... --key-id ... --issuer ... --wait && xcrun stapler staple release/*.dmg
 ```
 
-Leave `T3CODE_DESKTOP_UPDATE_REPOSITORY` and `GITHUB_REPOSITORY` unset (no update feed).
+Use `scripts/arca/release.sh` (see `docs/arca-release.md`); it sets the update feed and version.
 
 ## Known pre-existing test failures (upstream, not Arca)
 
