@@ -2733,3 +2733,13 @@ code {
 .messages-timeline-scroll:focus-visible {
   outline: none;
 }
+
+/* Arca fork: brand accent. Kept in one block at the end so upstream merges stay clean. */
+:root {
+  --primary: #e8572a;
+  --primary-foreground: var(--color-white);
+
+  @variant dark {
+    --primary: #e8572a;
+  }
+}

@@ -1,0 +1,145 @@
+# Arca fork: merges pingdotgg/t3code main into a sync branch and opens a PR to arca/main.
+# Never merges on its own. See ARCA-FORK.md.
+name: Arca upstream sync
+
+on:
+  schedule:
+    - cron: "17 19 * * *" # 04:17 KST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: arca-upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'minsungp/t3code'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      BASE: arca/main
+      # Pushing upstream workflow changes needs a token with the `workflow` scope.
+      GH_TOKEN: ${{ secrets.ARCA_SYNC_TOKEN || github.token }}
+    steps:
+      - name: Checkout arca/main
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: arca/main
+          fetch-depth: 0
+          token: ${{ secrets.ARCA_SYNC_TOKEN || github.token }}
+
+      - name: Merge upstream main
+        id: merge
+        run: |
+          git config user.name "arca-upstream-sync"
+          git config user.email "arca-upstream-sync@users.noreply.github.com"
+          git remote add upstream https://github.com/pingdotgg/t3code.git
+          git fetch --no-tags upstream main
+          upstream_sha=$(git rev-parse upstream/main)
+          echo "upstream_sha=$upstream_sha" >> "$GITHUB_OUTPUT"
+          if git merge-base --is-ancestor "$upstream_sha" HEAD; then
+            echo "arca/main already contains upstream $upstream_sha."
+            echo "status=up-to-date" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          branch="sync/upstream-$(date -u +%Y%m%d)"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          git switch -c "$branch"
+          if git merge --no-edit -m "Merge upstream pingdotgg/t3code@${upstream_sha:0:10}" upstream/main; then
+            echo "status=merged" >> "$GITHUB_OUTPUT"
+          else
+            git diff --name-only --diff-filter=U > "$RUNNER_TEMP/conflicts.txt"
+            # Commit the markers so the PR shows every conflict for a person to resolve.
+            git add -A
+            git commit --no-verify -m "Merge upstream pingdotgg/t3code@${upstream_sha:0:10} (CONFLICTS, resolve before merging)"
+            echo "status=conflict" >> "$GITHUB_OUTPUT"
+          fi
+          git push --force origin "$branch"
+
+      - name: Setup Vite+
+        if: steps.merge.outputs.status == 'merged'
+        uses: ./.github/actions/setup-ci-deps
+
+      - name: Install Linux build libraries
+        if: steps.merge.outputs.status == 'merged'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libsecret-1-dev pkg-config
+
+      # The desktop build also fails when an Arca brand rule stops matching upstream source.
+      - name: Typecheck, build, test
+        id: checks
+        if: steps.merge.outputs.status == 'merged'
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          status=0
+          run() {
+            echo "::group::$1"
+            if bash -c "$2" 2>&1 | tee -a "$RUNNER_TEMP/checks.log"; then echo "| $1 | pass |" >> "$RUNNER_TEMP/results.md"
+            else echo "| $1 | **fail** |" >> "$RUNNER_TEMP/results.md"; status=1; fi
+            echo "::endgroup::"
+          }
+          run "typecheck" "vp run typecheck"
+          run "build:desktop (brand rules)" "vp run build:desktop"
+          run "test scripts" "cd scripts && vp test run --config ../vite.config.ts --dir ."
+          run "test apps/desktop" "cd apps/desktop && vp test run"
+          run "test packages/shared" "cd packages/shared && vp test run"
+          run "test apps/web (unit)" "cd apps/web && vp test run --project unit"
+          exit $status
+
+      - name: Open pull request
+        if: steps.merge.outputs.status == 'merged' || steps.merge.outputs.status == 'conflict'
+        env:
+          BRANCH: ${{ steps.merge.outputs.branch }}
+          STATUS: ${{ steps.merge.outputs.status }}
+          UPSTREAM_SHA: ${{ steps.merge.outputs.upstream_sha }}
+          CHECKS: ${{ steps.checks.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create conflict --color B60205 --description "Upstream sync has merge conflicts" 2>/dev/null || true
+          gh label create checks-failed --color D93F0B --description "Upstream sync failed typecheck/build/tests" 2>/dev/null || true
+          gh label create upstream-sync --color 0E8A16 --description "Automated pingdotgg/t3code merge" 2>/dev/null || true
+          {
+            echo "Merges [pingdotgg/t3code@${UPSTREAM_SHA:0:10}](https://github.com/pingdotgg/t3code/commit/$UPSTREAM_SHA) into \`$BASE\`."
+            echo
+            echo "Run: $RUN_URL"
+            echo
+            if [ "$STATUS" = conflict ]; then
+              echo "## Conflicts"
+              echo "The merge commit contains conflict markers in these files. Resolve them on this branch, then run the checks."
+              echo
+              sed 's/^/- `/; s/$/`/' "$RUNNER_TEMP/conflicts.txt"
+            else
+              echo "## Checks"
+              echo "| Check | Result |"
+              echo "| --- | --- |"
+              cat "$RUNNER_TEMP/results.md"
+            fi
+            echo
+            echo "Before merging, check ARCA-FORK.md: every touched upstream file still carries its Arca change."
+            echo "This PR is never merged automatically."
+          } > "$RUNNER_TEMP/body.md"
+          labels="upstream-sync"
+          [ "$STATUS" = conflict ] && labels="$labels,conflict"
+          [ "$STATUS" = merged ] && [ "$CHECKS" != success ] && labels="$labels,checks-failed"
+          title="Sync upstream t3code ${UPSTREAM_SHA:0:10}"
+          [ "$STATUS" = conflict ] && title="$title (conflicts)"
+          existing=$(gh pr list --head "$BRANCH" --base "$BASE" --state open --json number -q '.[0].number')
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --title "$title" --body-file "$RUNNER_TEMP/body.md" --add-label "$labels"
+            echo "Updated PR #$existing"
+          else
+            gh pr create --base "$BASE" --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md" --label "$labels"
+          fi
+
+      # Upstream adds workflows over time; on this fork only arca-* workflows may run.
+      - name: Keep upstream workflows disabled
+        if: always()
+        run: |
+          gh api "repos/${{ github.repository }}/actions/workflows" --paginate -q '.workflows[] | select(.state == "active") | select(.path | test("/arca-") | not) | .id' |
+            while read -r id; do gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$id/disable" && echo "disabled $id"; done

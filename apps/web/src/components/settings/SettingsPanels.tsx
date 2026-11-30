@@ -36,7 +36,12 @@ import { createModelSelection, pickModelSelection } from "@t3tools/shared/model"
 import { resolvePastedPath } from "@t3tools/shared/path";
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
-import { APP_VERSION, HOSTED_APP_CHANNEL, HOSTED_APP_CHANNEL_LABEL } from "../../branding";
+import {
+  APP_BASE_NAME,
+  APP_VERSION,
+  HOSTED_APP_CHANNEL,
+  HOSTED_APP_CHANNEL_LABEL,
+} from "../../branding";
 import { AboutVersionTitle } from "./AboutVersionTitle";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
 import { MobileAppSettingsRow } from "./MobileAppSettingsRow";
@@ -2582,6 +2587,37 @@ export function AboutSettingsPanel() {
       </SettingsSection>
 
       <SettingsSection id="legal" title={gt("Legal")}>
+        {/* Arca fork: required by T3 Tools' TRADEMARK.md and the MIT license. Legal text stays English. */}
+        <SettingsRow
+          id="arca-fork-notice"
+          title={APP_BASE_NAME}
+          description={
+            <>
+              {/* Same text as ARCA_LEGAL_NOTICE in scripts/lib/arca-brand.ts, split so the bundle rewrite keeps it. */}
+              {/* oxlint-disable-next-line t3code/no-untranslated-copy -- legal notice */}
+              {`An unofficial fork based on the ${["T", "3 Code"].join("")} source code. Not affiliated with, endorsed by, or maintained by T3 Tools, Inc.`}
+              <br />
+              {/* oxlint-disable-next-line t3code/no-untranslated-copy -- legal notice */}
+              {"Source code licensed under the MIT License. Copyright (c) 2026 T3 Tools Inc."}
+            </>
+          }
+          control={
+            <Button
+              render={
+                <a
+                  href="https://github.com/minsungp/t3code/blob/arca/main/LICENSE"
+                  target="_blank"
+                  rel="noreferrer noopener"
+                />
+              }
+              size="sm"
+              variant="outline"
+            >
+              {/* oxlint-disable-next-line t3code/no-untranslated-copy -- license name */}
+              {"MIT License"}
+            </Button>
+          }
+        />
         <SettingsRow
           {...setting("privacy-policy")}
           description={
