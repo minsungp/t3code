@@ -114,11 +114,19 @@ async function uploadEach(): Promise<number> {
   // Arca has no idempotency key. If an earlier upload saved a task but its answer was lost,
   // the task is already on the board: match it instead of creating it again.
   const board = await bridge.api<Board>("GET", BOARD_PATH);
-  const existing = board.status === 200 ? board.data.tasks : [];
+  // Without the board we can't tell what's already there: keep everything here and try later.
+  if (board.status !== 200) return 0;
+  const existing = board.data.tasks;
   for (const task of useArcaUiStore.getState().localTasks) {
     const already = existing.find(
       (other) =>
-        other.title === task.title && other.due === task.due && other.createdBy === board.data.me,
+        other.title === task.title &&
+        other.due === task.due &&
+        other.createdBy === board.data.me &&
+        other.sourceRef === task.sourceRef &&
+        other.sourceQuote === task.sourceQuote &&
+        // Only a copy made from this Mac's task since it was written can be that task.
+        (other.createdAt ?? "") >= (task.createdAt ?? ""),
     );
     if (already) {
       const store = useArcaUiStore.getState();

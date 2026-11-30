@@ -6,7 +6,6 @@ import { msg } from "gt-react";
 
 import { toastManager } from "../components/ui/toast";
 import { m } from "../i18n/messages";
-import { currentAccount } from "./useArcaAccount";
 
 // Arca T: recorder actions shared by the rail, the Meeting tab and the global shortcut.
 
@@ -69,7 +68,11 @@ export async function startDictation() {
     return;
   }
   useArcaLiveStore.getState().setDictationId(result.state.id);
+  // The words belong to the account in use when they were spoken, not when they're written down.
+  dictationScope = useArcaUiStore.getState().accountScope;
 }
+
+let dictationScope = 0;
 
 /** Stops dictation and hands the words to Home through `dictatedText`. */
 export async function stopDictation() {
@@ -100,8 +103,7 @@ export async function stopDictation() {
     const spoken = texts.filter(Boolean).join("\n");
     // The words are saved with the audio first, so quitting before they're used loses neither.
     await bridge.updateRecording(id, { transcript: spoken, title: m(msg("Spoken note")) });
-    if (spoken)
-      useArcaUiStore.getState().setDictatedText({ owner: currentAccount(), text: spoken });
+    if (spoken) useArcaUiStore.getState().setDictatedText({ owner: dictationScope, text: spoken });
     else toastManager.add({ type: "info", title: m(msg("I didn't hear anything.")) });
   }
   useArcaLiveStore.getState().setDictationId(null);
@@ -112,10 +114,11 @@ export async function transcribeRecording(id: string) {
   const bridge = readArcaBridge();
   const live = useArcaLiveStore.getState();
   if (!bridge || live.processing.has(id)) return;
-  const recording = (await bridge.listRecordings()).find((entry) => entry.id === id);
-  if (!recording) return;
+  // Claimed before the first await, so a second Stop or Retry can't transcribe it twice.
   live.setProcessing(id, true);
   try {
+    const recording = (await bridge.listRecordings()).find((entry) => entry.id === id);
+    if (!recording) return;
     const result = await processRecording(bridge, recording, {
       language: null,
       onProgress: (text) => {

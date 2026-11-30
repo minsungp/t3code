@@ -24,8 +24,11 @@ interface ArcaUiState {
   /** Tasks kept on this Mac while signed out; uploaded to Arca on sign-in. Never auto-deleted. */
   localTasks: BoardTask[];
   /** Words from the last dictation, until Home's box takes them. Persisted: a quit keeps them. */
-  dictatedText: { readonly owner: string; readonly text: string } | null;
-  setDictatedText: (dictated: { readonly owner: string; readonly text: string } | null) => void;
+  /** Bumped on every sign-in, sign-out or account change; data tagged with an older scope stays hidden. */
+  accountScope: number;
+  bumpAccountScope: () => void;
+  dictatedText: { readonly owner: number; readonly text: string } | null;
+  setDictatedText: (dictated: { readonly owner: number; readonly text: string } | null) => void;
   /** The thread "Ask Arca" continues; a new one starts when it's gone. */
   arcaThread: { environmentId: string; threadId: string } | null;
   addLocalTask: (task: BoardTask) => void;
@@ -62,6 +65,8 @@ export const useArcaUiStore = create<ArcaUiState>()(
       taskMeta: {},
       localTasks: [],
       arcaThread: null,
+      accountScope: 0,
+      bumpAccountScope: () => set((state) => ({ accountScope: state.accountScope + 1 })),
       dictatedText: null,
       setDictatedText: (dictatedText) => set({ dictatedText }),
       addLocalTask: (task) => set((state) => ({ localTasks: [task, ...state.localTasks] })),

@@ -47,13 +47,7 @@ import {
 } from "./arcaTasks";
 import { ArcaPageHeader, ArcaSection } from "./arcaUi";
 import type { ServerMeeting } from "./meetingPipeline";
-import {
-  accountOf,
-  refreshArcaStatus,
-  resetArcaAccountCache,
-  useArcaGet,
-  useArcaStatus,
-} from "./useArcaAccount";
+import { refreshArcaStatus, resetArcaAccountCache, useArcaGet } from "./useArcaAccount";
 import { useSendToThread } from "./useMeetingInThread";
 
 // Arca T: Home is a conversation with Arca. Arca speaks first (today's tasks, the latest
@@ -480,9 +474,9 @@ function Composer({
   // Spoken words wait in the store until this box takes them, so a dictation the global
   // shortcut stops lands here too.
   // Only words spoken under the account in use now; another account's stay put until it's back.
-  const { status: accountStatus } = useArcaStatus();
+  const scope = useArcaUiStore((state) => state.accountScope);
   const pending = useArcaUiStore((state) => state.dictatedText);
-  const dictatedText = pending && pending.owner === accountOf(accountStatus) ? pending.text : null;
+  const dictatedText = pending && pending.owner === scope ? pending.text : null;
   const shownText = dictatedText
     ? text.trim()
       ? `${text.trim()}\n${dictatedText}`

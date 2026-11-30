@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 import { readArcaBridge, type ArcaApiResult, type ArcaStatus } from "./arcaBridge";
+import { useArcaUiStore } from "./arcaStore";
 
 // Arca T: account status and small GET hooks over the desktop bridge. A module cache keeps the
 // last answer per path so switching tabs or meetings renders instantly, then refreshes.
@@ -14,13 +15,9 @@ let generation = 0;
 export const accountOf = (status: ArcaStatus | null) =>
   status?.linked ? (status.email ?? "linked") : "signed-out";
 
-/** The account this Mac is using now, for data that must stay with one account. */
-export function currentAccount(): string {
-  return accountOf(statusCache);
-}
-
 /** Signing in or out always starts a new account scope, even when Arca names no email. */
 export function resetArcaAccountCache() {
+  useArcaUiStore.getState().bumpAccountScope();
   generation += 1;
   cache.clear();
   emit();
@@ -42,6 +39,10 @@ export async function refreshArcaStatus(): Promise<ArcaStatus | null> {
   if (!bridge) return null;
   try {
     const next = await bridge.status();
+    // The first answer after launch isn't a change; a different account later is.
+    if (statusCache !== null && accountOf(next) !== accountOf(statusCache)) {
+      useArcaUiStore.getState().bumpAccountScope();
+    }
     if (accountOf(next) !== accountOf(statusCache)) {
       // Another account's tasks and notes must never show, even for a frame.
       generation += 1;

@@ -147,3 +147,43 @@ describe("uploadLocalTasks", () => {
     expect(useArcaUiStore.getState().localTasks).toEqual([]);
   });
 });
+
+describe("uploadLocalTasks safety", () => {
+  it("keeps every task when the board can't be read, and never merges tasks from other notes", async () => {
+    const { useArcaUiStore } = await import("./arcaStore");
+    const { uploadLocalTasks } = await import("./arcaTasks");
+    const posts: unknown[] = [];
+    let boardStatus = 503;
+    const lookalike = task("srv-9", {
+      title: "Same title",
+      createdBy: "me",
+      sourceRef: "meeting-a",
+      sourceQuote: "Same title",
+      createdAt: "2026-11-30T12:00:00.000Z",
+    });
+    (globalThis as { window?: unknown }).window = {
+      arcaBridge: {
+        api: async (method: string, _path: string, body?: unknown) => {
+          if (method === "GET")
+            return { status: boardStatus, data: { me: "me", tasks: [lookalike] } };
+          posts.push(body);
+          return { status: 200, data: { task: task(`srv-${posts.length + 10}`) } };
+        },
+      },
+    };
+    const mine = task("local:c", {
+      title: "Same title",
+      createdBy: "local",
+      sourceRef: "local:meeting-b",
+      sourceQuote: "Same title",
+      createdAt: "2026-11-30T11:00:00.000Z",
+    });
+    useArcaUiStore.setState({ localTasks: [mine] });
+    expect(await uploadLocalTasks()).toBe(0);
+    expect(posts).toEqual([]);
+    expect(useArcaUiStore.getState().localTasks).toHaveLength(1);
+    boardStatus = 200;
+    expect(await uploadLocalTasks()).toBe(1);
+    expect(posts).toHaveLength(1);
+  });
+});
