@@ -93,7 +93,13 @@ export function make(input: {
           if (error.code !== "ENOENT") input.onError("forget backend");
         });
     },
-    recover: (signal: AbortSignal) =>
-      run("recover", recoverDeadlineMs, { signal }).then(() => undefined),
+    // Arca fork: a clean quit leaves no record, so most launches skip forking the helper (~45 ms).
+    recover: async (signal: AbortSignal) => {
+      const records = await NodeFSP.readdir(
+        NodePath.join(input.appDataDirectory, "t3code-backend-recovery"),
+      ).catch(() => []);
+      if (!records.some((name) => name.endsWith(".json"))) return;
+      await run("recover", recoverDeadlineMs, { signal });
+    },
   };
 }
