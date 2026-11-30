@@ -110,6 +110,9 @@ async function prepareStreamScripts() {
   }
 }
 
+// Arca fork: re-keyed, rebranded translation catalogs (see arca-brand.cjs).
+require("./arca-brand.cjs").generateCatalogs();
+
 module.exports = Promise.all([generateMobileThirdPartyLicenses(), prepareStreamScripts()]).then(
   () =>
     withUniwindConfig(config, {

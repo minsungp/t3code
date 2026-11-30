@@ -448,12 +448,33 @@ export function createMobileThemeVariables(
   };
 }
 
+// Arca fork: the default theme keeps T3's neutrals and uses the Arca deep orange accent.
+const ARCA_ACCENT = "#e8572a";
+const ARCA_LIGHT_THEME_COLORS: ThemeColors = {
+  ...T3_CODE_LIGHT_THEME_COLORS,
+  focus: ARCA_ACCENT,
+  accent: ARCA_ACCENT,
+  update: ARCA_ACCENT,
+  updateForeground: "#c2410c",
+  messageAction: ARCA_ACCENT,
+  messageActionHover: "#d24a20",
+};
+const ARCA_DARK_THEME_COLORS: ThemeColors = {
+  ...T3_CODE_DARK_THEME_COLORS,
+  focus: ARCA_ACCENT,
+  accent: ARCA_ACCENT,
+  update: ARCA_ACCENT,
+  updateForeground: "#f27a52",
+  messageAction: ARCA_ACCENT,
+  messageActionHover: "#f06a3f",
+};
+
 export function getMobileThemeColors(
   themeId: SharedMobileThemeId,
   appearance: MobileThemeAppearance,
 ): ThemeColors {
   if (themeId === DEFAULT_MOBILE_THEME_ID) {
-    return appearance === "dark" ? T3_CODE_DARK_THEME_COLORS : T3_CODE_LIGHT_THEME_COLORS;
+    return appearance === "dark" ? ARCA_DARK_THEME_COLORS : ARCA_LIGHT_THEME_COLORS;
   }
   const theme = BUILT_IN_THEMES.find((candidate) => candidate.id === themeId) ?? T3_CHAT_THEME;
   return getThemeColorsForAppearance(theme, appearance) ?? theme.colors;

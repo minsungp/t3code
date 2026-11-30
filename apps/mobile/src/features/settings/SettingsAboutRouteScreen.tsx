@@ -128,7 +128,11 @@ function AppSettingsSection() {
   );
 
   return (
-    <SettingsSection title={gt("App", { $context: "settings section about this mobile app" })}>
+    <SettingsSection
+      title={gt("App", { $context: "settings section about this mobile app" })}
+      // Arca fork: required notice (TRADEMARK.md). Kept in English, like the license.
+      footer="Arca. An unofficial fork based on the T3 Code source code. Not affiliated with T3 Tools, Inc."
+    >
       <SettingsRow
         icon="internaldrive"
         label={gt("Client Storage")}
