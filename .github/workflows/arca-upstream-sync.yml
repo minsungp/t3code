@@ -24,6 +24,8 @@ jobs:
     timeout-minutes: 90
     env:
       BASE: arca/main
+      # The checkout also has an `upstream` remote; pin gh to this fork.
+      GH_REPO: ${{ github.repository }}
       # Pushing upstream workflow changes needs a token with the `workflow` scope.
       GH_TOKEN: ${{ secrets.ARCA_SYNC_TOKEN || github.token }}
     steps:
