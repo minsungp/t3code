@@ -21,7 +21,7 @@ The plugin runs only in builds (`apply: "build"`). Dev servers and upstream test
 
 ### Isolation from an installed T3 Code
 
-| What | Upstream | Arca | Rule |
+| What | Upstream | Arca T | Rule |
 | --- | --- | --- | --- |
 | Data home (server DB, settings, logs) | `~/.t3` | `~/.arca-t` | `DesktopStatePaths.ts` |
 | Electron userData | `…/Application Support/t3code-v2` | `…/Application Support/Arca T` | `DesktopUserData.ts` |
