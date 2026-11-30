@@ -44,7 +44,7 @@ Isolation from an installed T3 Code: different bundle id, app group, keychain gr
 | `apps/mobile/assets/widget/T3Mark.svg` | Widget mark replaced with the Arca face silhouette (file name kept so widget code merges cleanly). |
 | `apps/mobile/modules/t3-native-controls/ios/T3NativeImageViewer.swift`, `T3NativeControlsModule.swift` | Native "Allow … to add photos" message. |
 
-Arca-only files: `ARCA-FORK-MOBILE.md`, `apps/mobile/arca-brand.cjs`, `apps/mobile/assets/arca/arca-character-1024.png` (the Arca character, `CORE/assets/arca-character-canonical-v4-ivory-ceramic.png` scaled from 1254 to 1024, no redraw), `apps/mobile/ExportOptions-arca.plist`.
+Arca-only files: `ARCA-FORK-MOBILE.md`, `apps/mobile/arca-brand.cjs`, `apps/mobile/assets/arca/arca-character-1024.png` (the Arca character, `CORE/assets/arca-character-orange-1024.png` scaled to 88% and centred on the same pure black for padding, no redraw), `apps/mobile/ExportOptions-arca.plist`.
 
 Android is out of scope for now; its native strings (`T3NativeControlsModule.kt`, `T3ComposerEditorModule.kt`) still say T3 Code.
 

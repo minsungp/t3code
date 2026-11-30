@@ -62,7 +62,7 @@ const PREVIEW_ASSETS = {
   androidNotificationColor: "#7565C7",
 } as const;
 
-// Arca fork: the Arca character (CORE canonical v4, ivory ceramic), scaled to 1024.
+// Arca fork: the orange Arca character (CORE arca-character-orange-1024.png) at 88% on black.
 const ARCA_ICON = "./assets/arca/arca-character-1024.png";
 
 const RELEASE_ASSETS = {
@@ -421,11 +421,11 @@ const config: ExpoConfig = {
         image: variant.assets.splashIcon,
         resizeMode: "contain",
         // Arca fork: the character's own near-black background, in both appearances.
-        backgroundColor: "#06070a",
+        backgroundColor: "#000000",
         imageWidth: 220,
         dark: {
           image: variant.assets.splashIcon,
-          backgroundColor: "#06070a",
+          backgroundColor: "#000000",
         },
         android: {
           // Android 12+ masks the central two thirds of the 288dp canvas; adaptive layers avoid clipped corners.
