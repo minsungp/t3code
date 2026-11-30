@@ -7,10 +7,12 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
+import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import * as DesktopIpc from "../ipc/DesktopIpc.ts";
 import * as Channels from "./arcaChannels.ts";
 import { CAPTURE_PAGE_HTML } from "./arcaCapturePage.ts";
 import * as Recordings from "./arcaRecordings.ts";
+import { arcaRequestUrl } from "./arcaRoutes.ts";
 
 // Arca T: the Arca account and meeting recorder live in the main process. The device token is
 // encrypted with safeStorage and never reaches a renderer; renderers call allow-listed Arca
@@ -54,21 +56,21 @@ async function deviceToken(): Promise<string> {
   return minted.token;
 }
 
-export function isAllowedArcaPath(path: string): boolean {
-  return /^\/api\/arca\/[A-Za-z0-9/_\-.?=&%]*$/.test(path) && !path.includes("..");
-}
-
 interface ApiResult {
   readonly status: number;
   readonly data: unknown;
 }
 
 async function arcaApi(method: string, path: string, body?: unknown): Promise<ApiResult> {
-  if (!isAllowedArcaPath(path)) throw new Error(`Path not allowed: ${path}`);
+  const url = arcaRequestUrl(ARCA_API_BASE, method, path);
+  if (!url)
+    return { status: 0, data: { error: `Not an Arca route this app uses: ${method} ${path}` } };
   try {
     const token = await deviceToken();
-    const response = await Electron.net.fetch(`${ARCA_API_BASE}${path}`, {
+    const response = await Electron.net.fetch(url.href, {
       method,
+      // A redirect would carry the device token somewhere else.
+      redirect: "error",
       headers: {
         "x-arca-device": token,
         ...(body === undefined ? {} : { "content-type": "application/json" }),
@@ -95,6 +97,11 @@ let captureWindow: Electron.BrowserWindow | null = null;
 let captureReady: Promise<void> | null = null;
 let active: ActiveRecording | null = null;
 let hostPlatform: NodeJS.Platform = "darwin";
+let createWindow:
+  | ((options: Electron.BrowserWindowConstructorOptions) => Promise<Electron.BrowserWindow>)
+  | null = null;
+/** Set before the first await, so a second Record press can't start a second capture. */
+let starting = false;
 let pendingStart:
   | ((result: {
       ok: boolean;
@@ -129,7 +136,7 @@ function publishRecorderState() {
   broadcast(Channels.ARCA_RECORDER_EVENT, recorderState());
 }
 
-function ensureCaptureWindow(): Promise<void> {
+async function ensureCaptureWindow(): Promise<void> {
   if (captureWindow && !captureWindow.isDestroyed() && captureReady) return captureReady;
   const session = Electron.session.fromPartition("arca-capture");
   session.setPermissionRequestHandler((_contents, permission, callback) =>
@@ -146,7 +153,8 @@ function ensureCaptureWindow(): Promise<void> {
   const page = NodePath.join(arcaDir(), "capture.html");
   NodeFS.mkdirSync(arcaDir(), { recursive: true });
   NodeFS.writeFileSync(page, CAPTURE_PAGE_HTML);
-  captureWindow = new Electron.BrowserWindow({
+  // Auxiliary, so T3 never picks it as the main window (Dock reopen, focus fallbacks).
+  const options: Electron.BrowserWindowConstructorOptions = {
     show: false,
     webPreferences: {
       session,
@@ -156,7 +164,8 @@ function ensureCaptureWindow(): Promise<void> {
       sandbox: false,
       backgroundThrottling: false,
     },
-  });
+  };
+  captureWindow = createWindow ? await createWindow(options) : new Electron.BrowserWindow(options);
   captureWindow.on("closed", () => {
     captureWindow = null;
     captureReady = null;
@@ -219,7 +228,16 @@ function installCaptureListeners() {
 }
 
 async function startRecording(systemAudio: boolean) {
-  if (active) return { ok: false, error: "Already recording.", state: recorderState() };
+  if (active || starting) return { ok: false, error: "Already recording.", state: recorderState() };
+  starting = true;
+  try {
+    return await startRecordingOnce(systemAudio);
+  } finally {
+    starting = false;
+  }
+}
+
+async function startRecordingOnce(systemAudio: boolean) {
   if (hostPlatform === "darwin") {
     const granted = await Electron.systemPreferences.askForMediaAccess("microphone");
     if (!granted) {
@@ -276,7 +294,7 @@ async function startRecording(systemAudio: boolean) {
 }
 
 async function stopRecording() {
-  if (!active || !captureWindow) return { ok: true, id: null };
+  if (!active || !captureWindow || active.stopping) return { ok: true, id: active?.id ?? null };
   const id = active.id;
   active.stopping = true;
   publishRecorderState();
@@ -326,6 +344,9 @@ const Json = Schema.Unknown;
 export const installArcaDesktop = Effect.fn("desktop.arca.install")(function* () {
   const ipc = yield* DesktopIpc.DesktopIpc;
   hostPlatform = yield* HostProcess.Platform;
+  const windows = yield* ElectronWindow.ElectronWindow;
+  const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
+  createWindow = (options) => runPromise(windows.create(options, { auxiliary: true }));
   installCaptureListeners();
 
   yield* ipc.handle(
@@ -447,6 +468,8 @@ export const installArcaDesktop = Effect.fn("desktop.arca.install")(function* ()
           const meta = Recordings.readMeta(recordingsRoot(), id);
           if (!meta) return null;
           const { clipTexts, ...rest } = patch;
+          if (rest.state === "transcribing") Recordings.transcribing.add(id);
+          else if (rest.state !== undefined) Recordings.transcribing.delete(id);
           const defined = Object.fromEntries(
             Object.entries(rest).filter(([, value]) => value !== undefined),
           );

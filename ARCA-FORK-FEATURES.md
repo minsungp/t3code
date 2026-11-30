@@ -23,7 +23,7 @@ All new code lives in `apps/web/src/arca/`, `apps/desktop/src/arca/` and `script
 ## Arca-only files
 
 - `apps/web/src/arca/`: rail and pages (`ArcaShell`, `ArcaHome`, `ArcaMeeting`), the quest panel (`ArcaQuestLog`, `ArcaLoopDialog`), Developer details (`ArcaPlainWork`, `devDetails.ts`), the task store client (`arcaTasks.ts`), the meeting pipeline, stores, tests.
-- `apps/desktop/src/arca/`: the Arca device token (safeStorage), allow-listed Arca API proxy, the hidden capture window, recordings on disk, tests.
+- `apps/desktop/src/arca/`: the Arca device token (safeStorage), the Arca API proxy (`arcaRoutes.ts`: exact method and path allowlist on the final URL, no redirects), the hidden capture window, recordings on disk, tests.
 - `apps/web/src/assets/arca-mascot.png`: the orange character, background keyed out from `CORE/assets/arca-character-orange-1024.png`.
 - `scripts/arca/`: `i18n-append.py` and the Korean source `ko.json`.
 

@@ -472,14 +472,14 @@ function Composer({
   const meetingRecording = recorder.recording && !dictating;
   // Spoken words wait in the store until this box takes them, so a dictation the global
   // shortcut stops lands here too.
-  const dictatedText = useArcaLiveStore((state) => state.dictatedText);
+  const dictatedText = useArcaUiStore((state) => state.dictatedText);
   const shownText = dictatedText
     ? text.trim()
       ? `${text.trim()}\n${dictatedText}`
       : dictatedText
     : text;
   const takeText = (next: string) => {
-    if (dictatedText !== null) useArcaLiveStore.getState().setDictatedText(null);
+    if (dictatedText !== null) useArcaUiStore.getState().setDictatedText(null);
     setText(next);
   };
   const submit = async () => {

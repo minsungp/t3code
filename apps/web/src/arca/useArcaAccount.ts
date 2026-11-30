@@ -9,6 +9,10 @@ import { readArcaBridge, type ArcaApiResult, type ArcaStatus } from "./arcaBridg
 const cache = new Map<string, ArcaApiResult>();
 const listeners = new Set<() => void>();
 let statusCache: ArcaStatus | null = null;
+/** Which account the cache belongs to. A sign-in, sign-out or account switch starts a new one. */
+let generation = 0;
+const accountOf = (status: ArcaStatus | null) =>
+  status?.linked ? (status.email ?? "linked") : "signed-out";
 
 function emit() {
   for (const listener of listeners) listener();
@@ -25,7 +29,13 @@ export async function refreshArcaStatus(): Promise<ArcaStatus | null> {
   const bridge = readArcaBridge();
   if (!bridge) return null;
   try {
-    statusCache = await bridge.status();
+    const next = await bridge.status();
+    if (accountOf(next) !== accountOf(statusCache)) {
+      // Another account's tasks and notes must never show, even for a frame.
+      generation += 1;
+      cache.clear();
+    }
+    statusCache = next;
   } catch {
     // At launch the main process may not answer yet (Home is the first screen); try again.
     setTimeout(() => void refreshArcaStatus(), 1000);
@@ -38,7 +48,11 @@ export async function refreshArcaStatus(): Promise<ArcaStatus | null> {
 export async function refreshArcaPath(path: string) {
   const bridge = readArcaBridge();
   if (!bridge) return;
-  cache.set(path, await bridge.api("GET", path));
+  const started = generation;
+  const result = await bridge.api("GET", path);
+  // An answer that began before the account changed belongs to the old account.
+  if (started !== generation) return;
+  cache.set(path, result);
   emit();
 }
 

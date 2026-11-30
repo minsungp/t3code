@@ -96,6 +96,9 @@ export function clipsOnDisk(root: string, meta: RecordingMeta): RecordingClip[] 
  * running was cut off by a crash or quit: it becomes `recorded` (recovered) so it can be
  * transcribed from what reached disk.
  */
+/** Recordings this process is transcribing right now; anything else marked so was cut off. */
+export const transcribing = new Set<string>();
+
 export function listRecordings(root: string, activeId: string | null): RecordingMeta[] {
   let ids: string[] = [];
   try {
@@ -107,6 +110,11 @@ export function listRecordings(root: string, activeId: string | null): Recording
   for (const id of ids) {
     let meta = readMeta(root, id);
     if (!meta) continue;
+    // A transcription the app was doing when it closed is not running any more: make it
+    // retryable. Clip texts already saved are kept, so a retry only redoes the rest.
+    if (meta.state === "transcribing" && !transcribing.has(meta.id)) {
+      meta = writeMeta(root, { ...meta, state: "recorded" });
+    }
     if (meta.state === "recording" && meta.id !== activeId) {
       meta = writeMeta(root, {
         ...meta,

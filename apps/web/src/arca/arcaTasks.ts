@@ -96,28 +96,42 @@ export function useArcaBoard() {
   };
 }
 
+/** One upload at a time: Home re-mounting during an upload must not send the list twice. */
+let uploading: Promise<number> | null = null;
+
 /** After sign-in: this Mac's tasks go up to Arca once, then live there. */
-export async function uploadLocalTasks(): Promise<number> {
+export function uploadLocalTasks(): Promise<number> {
+  uploading ??= uploadEach().finally(() => {
+    uploading = null;
+  });
+  return uploading;
+}
+
+async function uploadEach(): Promise<number> {
   const bridge = readArcaBridge();
-  const { localTasks, removeLocalTasks, setTaskMeta, taskMeta } = useArcaUiStore.getState();
-  if (!bridge || localTasks.length === 0) return 0;
-  const moved: string[] = [];
-  for (const task of localTasks) {
+  if (!bridge) return 0;
+  let moved = 0;
+  for (const task of useArcaUiStore.getState().localTasks) {
     const response = await bridge.api<{ task?: BoardTask }>("POST", "/api/arca/team/tasks", {
       title: task.title,
       due: task.due,
-      ...(task.state === "done" ? {} : { state: task.state }),
+      state: task.state,
+      ...(task.sourceRef && !task.sourceRef.startsWith("local:")
+        ? { sourceRef: task.sourceRef, sourceQuote: task.sourceQuote }
+        : {}),
     });
     const created = response.data.task;
+    // Anything Arca didn't take stays on this Mac and goes up on the next sign-in.
     if (response.status !== 200 || !created) continue;
-    if (task.state === "done")
-      await bridge.api("PATCH", `/api/arca/team/tasks/${created.id}`, { state: "done" });
-    if (taskMeta[task.id]) setTaskMeta(created.id, taskMeta[task.id]!);
-    moved.push(task.id);
+    const store = useArcaUiStore.getState();
+    const meta = store.taskMeta[task.id];
+    if (meta) store.setTaskMeta(created.id, meta);
+    // Recorded per task, so a crash mid-upload never sends one twice.
+    store.removeLocalTasks([task.id]);
+    moved += 1;
   }
-  removeLocalTasks(moved);
   await refreshBoard();
-  return moved.length;
+  return moved;
 }
 
 export function refreshBoard() {

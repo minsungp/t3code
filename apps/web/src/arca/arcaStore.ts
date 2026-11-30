@@ -23,6 +23,9 @@ interface ArcaUiState {
   taskMeta: Record<string, TaskMeta>;
   /** Tasks kept on this Mac while signed out; uploaded to Arca on sign-in. Never auto-deleted. */
   localTasks: BoardTask[];
+  /** Words from the last dictation, until Home's box takes them. Persisted: a quit keeps them. */
+  dictatedText: string | null;
+  setDictatedText: (text: string | null) => void;
   /** The thread "Ask Arca" continues; a new one starts when it's gone. */
   arcaThread: { environmentId: string; threadId: string } | null;
   addLocalTask: (task: BoardTask) => void;
@@ -59,6 +62,8 @@ export const useArcaUiStore = create<ArcaUiState>()(
       taskMeta: {},
       localTasks: [],
       arcaThread: null,
+      dictatedText: null,
+      setDictatedText: (dictatedText) => set({ dictatedText }),
       addLocalTask: (task) => set((state) => ({ localTasks: [task, ...state.localTasks] })),
       patchLocalTask: (id, patch) =>
         set((state) => ({
@@ -114,10 +119,8 @@ interface ArcaLiveState {
   progress: Readonly<Record<string, string>>;
   /** A recording made for Home's spoken brain dump: never a meeting. */
   dictationId: string | null;
-  /** Words from the last dictation, waiting for Home's box to take them. */
-  dictatedText: string | null;
+
   setDictationId: (id: string | null) => void;
-  setDictatedText: (text: string | null) => void;
   setRecorder: (recorder: RecorderState) => void;
   setRecordings: (recordings: ReadonlyArray<LocalRecording>) => void;
   setProcessing: (id: string, on: boolean) => void;
@@ -130,9 +133,7 @@ export const useArcaLiveStore = create<ArcaLiveState>()((set) => ({
   processing: new Set(),
   progress: {},
   dictationId: null,
-  dictatedText: null,
   setDictationId: (dictationId) => set({ dictationId }),
-  setDictatedText: (dictatedText) => set({ dictatedText }),
   setRecorder: (recorder) => set({ recorder }),
   setRecordings: (recordings) => set({ recordings }),
   setProcessing: (id, on) =>

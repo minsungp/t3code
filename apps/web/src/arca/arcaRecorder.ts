@@ -96,8 +96,11 @@ export async function stopDictation() {
       description: error,
     });
   } else {
-    await bridge.removeRecording(id);
-    useArcaLiveStore.getState().setDictatedText(texts.filter(Boolean).join("\n"));
+    const spoken = texts.filter(Boolean).join("\n");
+    // The words are saved with the audio first, so quitting before they're used loses neither.
+    await bridge.updateRecording(id, { transcript: spoken, title: m(msg("Spoken note")) });
+    if (spoken) useArcaUiStore.getState().setDictatedText(spoken);
+    else toastManager.add({ type: "info", title: m(msg("I didn't hear anything.")) });
   }
   useArcaLiveStore.getState().setDictationId(null);
   await refreshRecordings();

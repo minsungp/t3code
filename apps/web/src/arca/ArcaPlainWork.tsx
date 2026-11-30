@@ -1,10 +1,11 @@
 import { useGT, useMessages } from "gt-react";
 import { ChevronRightIcon, CircleAlertIcon, LoaderIcon, ListChecksIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { use, type ReactNode } from "react";
 import { create } from "zustand";
 
 import { WorkLogBlock, WorkLogButton } from "../components/chat/WorkLog";
 import type { MessagesTimelineRow } from "../components/chat/MessagesTimeline.logic";
+import { TimelineRowCtx } from "../components/chat/timelineRowContext";
 import { useArcaUiStore } from "./arcaStore";
 import { plainWorkSummary } from "./devDetails";
 
@@ -46,18 +47,27 @@ export function ArcaPlainWork({
   const key = groupKey(row);
   const revealed = useRevealed((state) => state.ids.has(key));
   const reveal = useRevealed((state) => state.reveal);
+  const onToggle = use(TimelineRowCtx).onToggleWorkGroup;
   const gt = useGT();
   const resolve = useMessages();
-  if (developer || revealed || row.kind === "thinking") return children;
-  // The open group's detail rows follow its header; the header line already speaks for them.
-  if (row.kind === "work" && row.isExpandedToolGroup) return null;
+  // A group someone opened (T3's own expand, or Show details) shows T3's rows, header and details
+  // alike, so an open group is never an empty space.
+  const expanded =
+    (row.kind === "work" && row.isExpandedToolGroup) ||
+    ((row.kind === "work-toggle" || row.kind === "work-live" || row.kind === "thinking") &&
+      row.expanded === true);
+  if (developer || revealed || expanded || row.kind === "thinking") return children;
   const live = row.kind === "work-live";
   const { text, failed } = plainWorkSummary(row.groupedEntries, resolve);
   return (
     <WorkLogBlock continues={continues}>
       <WorkLogButton
         aria-label={gt("{summary}. Show details", { summary: text })}
-        onClick={() => reveal(key)}
+        onClick={() => {
+          // T3's own expand state opens it, so the toggle and its details stay in step.
+          if (row.kind === "work-toggle" || row.kind === "work-live") onToggle(row.groupId, row.id);
+          else reveal(key);
+        }}
         icon={
           failed ? (
             <CircleAlertIcon className="size-4 text-destructive" />

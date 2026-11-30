@@ -35,6 +35,26 @@ describe("arca recordings", () => {
     NodeFS.rmSync(root, { recursive: true, force: true });
   });
 
+  it("makes a transcription cut off by a quit retryable, keeping saved clip texts", () => {
+    const root = tempRoot();
+    const id = "2026-11-30-cafef00d";
+    Recordings.writeMeta(root, {
+      id,
+      startedAt: "2026-11-30T10:00:00.000Z",
+      durationSec: 60,
+      systemAudio: false,
+      state: "transcribing",
+      clips: [{ index: 0, seconds: 60, text: "kept" }],
+    });
+    const [meta] = Recordings.listRecordings(root, null);
+    expect(meta).toMatchObject({ state: "recorded", clips: [{ index: 0, text: "kept" }] });
+    Recordings.transcribing.add(id);
+    Recordings.writeMeta(root, { ...meta!, state: "transcribing" });
+    expect(Recordings.listRecordings(root, null)[0]!.state).toBe("transcribing");
+    Recordings.transcribing.delete(id);
+    NodeFS.rmSync(root, { recursive: true, force: true });
+  });
+
   it("rejects ids and clip indexes that could escape the folder", () => {
     expect(() => Recordings.recordingDir("/tmp", "../etc")).toThrow();
     expect(() => Recordings.clipPath("/tmp", "2026-11-30-deadbeef", -1)).toThrow();
