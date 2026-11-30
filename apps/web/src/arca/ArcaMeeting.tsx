@@ -25,7 +25,12 @@ import { useArcaLiveStore, useArcaUiStore } from "./arcaStore";
 import { ArcaPageHeader, EmptyNote } from "./arcaUi";
 import type { ServerMeeting } from "./meetingPipeline";
 import { refreshArcaPath, useArcaGet, useArcaStatus } from "./useArcaAccount";
-import { actionItemPrompt, useRecentThreads, useSendToThread, useUseMeetingInThread } from "./useMeetingInThread";
+import {
+  actionItemPrompt,
+  useRecentThreads,
+  useSendToThread,
+  useUseMeetingInThread,
+} from "./useMeetingInThread";
 import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";
 
 // Arca T: Meeting. One list of everything recorded (local recordings still on their way, and
@@ -285,8 +290,9 @@ function MeetingDetail({
   row: MeetingRow;
   recordings: ReadonlyArray<LocalRecording>;
 }) {
-  if (row.meetingId) return <ServerMeetingDetail meetingId={row.meetingId} />;
   const recording = recordings.find((entry) => entry.id === row.recordingId);
+  if (recording?.note) return <NoteView meeting={recording.note} />;
+  if (row.meetingId) return <ServerMeetingDetail meetingId={row.meetingId} />;
   return recording ? <LocalRecordingDetail recording={recording} row={row} /> : null;
 }
 
@@ -375,6 +381,11 @@ function ServerMeetingDetail({ meetingId }: { meetingId: string }) {
       </div>
     );
   }
+  return <NoteView meeting={meeting} />;
+}
+
+function NoteView({ meeting }: { meeting: ServerMeeting }) {
+  const gt = useGT();
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5 px-6 py-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -400,7 +411,11 @@ function ServerMeetingDetail({ meetingId }: { meetingId: string }) {
         {meeting.actionItems?.length ? (
           <SettingsGroup>
             {meeting.actionItems.map((item) => (
-              <ActionItemRow key={`${item.title}:${item.due ?? ""}`} item={item} meeting={meeting} />
+              <ActionItemRow
+                key={`${item.title}:${item.due ?? ""}`}
+                item={item}
+                meeting={meeting}
+              />
             ))}
           </SettingsGroup>
         ) : (
@@ -438,7 +453,11 @@ function ActionItemRow({ item, meeting }: { item: ActionItem; meeting: ServerMee
   const send = useSendToThread();
   const threads = useRecentThreads();
   const lastThread = useArcaUiStore((state) => state.lastThread);
-  const target = lastThread ? threads.find((t) => t.environmentId === lastThread.environmentId && t.id === lastThread.threadId) : threads[0];
+  const target = lastThread
+    ? threads.find(
+        (t) => t.environmentId === lastThread.environmentId && t.id === lastThread.threadId,
+      )
+    : threads[0];
   const prompt = actionItemPrompt(item, meeting);
   return (
     <div
@@ -470,7 +489,9 @@ function ActionItemRow({ item, meeting }: { item: ActionItem; meeting: ServerMee
             }
           />
           <Menu>
-            <MenuTrigger render={<Button size="icon-xs" variant="ghost" aria-label={gt("Choose a thread")} />}>
+            <MenuTrigger
+              render={<Button size="icon-xs" variant="ghost" aria-label={gt("Choose a thread")} />}
+            >
               <ChevronDownIcon />
             </MenuTrigger>
             <MenuPopup align="end" className="max-w-80">

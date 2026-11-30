@@ -19,19 +19,6 @@ import * as Recordings from "./arcaRecordings.ts";
 
 const ARCA_API_BASE = process.env.ARCA_API_BASE?.trim() || "https://arca-the-zone-bio.vercel.app";
 
-// Dev-only end-to-end runs: a WAV file stands in for the microphone, so the whole pipeline
-// (capture, disk, Arca transcription, note) runs without a person talking.
-const testAudioFile = process.env.ARCA_TEST_AUDIO_FILE?.trim();
-if (testAudioFile && !Electron.app.isPackaged) {
-  Electron.app.commandLine.appendSwitch("use-fake-device-for-media-stream");
-  Electron.app.commandLine.appendSwitch("use-fake-ui-for-media-stream");
-  Electron.app.commandLine.appendSwitch("use-file-for-fake-audio-capture", testAudioFile);
-  // The sandboxed audio service can't open the file otherwise.
-  Electron.app.commandLine.appendSwitch("no-sandbox");
-  // Lets the same dev run be driven and screenshotted over CDP.
-  Electron.app.commandLine.appendSwitch("remote-debugging-port", "9339");
-}
-
 const arcaDir = () => NodePath.join(Electron.app.getPath("userData"), "arca");
 const recordingsRoot = () => NodePath.join(arcaDir(), "recordings");
 const tokenFile = () => NodePath.join(arcaDir(), "device.bin");
@@ -448,6 +435,7 @@ export const installArcaDesktop = Effect.fn("desktop.arca.install")(function* ()
           meetingId: Schema.optional(Schema.String),
           title: Schema.optional(Schema.String),
           error: Schema.optional(Schema.String),
+          note: Schema.optional(Schema.Unknown),
           clipTexts: Schema.optional(
             Schema.Array(Schema.Struct({ index: Schema.Number, text: Schema.String })),
           ),

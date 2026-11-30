@@ -25,6 +25,8 @@ export interface RecordingMeta {
   readonly meetingId?: string;
   readonly title?: string;
   readonly error?: string;
+  /** A note written on this Mac while signed out. */
+  readonly note?: unknown;
 }
 
 const ID_PATTERN = /^[a-z0-9-]{8,64}$/;

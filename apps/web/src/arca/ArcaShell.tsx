@@ -6,7 +6,15 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "../components/ui/button";
 import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";
-import { Menu, MenuCheckboxItem, MenuGroupLabel, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../components/ui/menu";
+import {
+  Menu,
+  MenuCheckboxItem,
+  MenuGroupLabel,
+  MenuItem,
+  MenuPopup,
+  MenuSeparator,
+  MenuTrigger,
+} from "../components/ui/menu";
 import { refreshArcaStatus, useArcaStatus } from "./useArcaAccount";
 import { isElectron } from "../env";
 import {
@@ -216,10 +224,16 @@ function RailSettings() {
         <SlidersHorizontalIcon />
       </SharedTooltipTrigger>
       <MenuPopup side="right" align="end" className="min-w-60">
-        <MenuCheckboxItem variant="switch" checked={developerDetails} onCheckedChange={setDeveloperDetails}>
+        <MenuCheckboxItem
+          variant="switch"
+          checked={developerDetails}
+          onCheckedChange={setDeveloperDetails}
+        >
           <span className="flex flex-col">
             <span>{gt("Developer details")}</span>
-            <span className="text-xs text-muted-foreground">{gt("Show tool logs, code changes and versions")}</span>
+            <span className="text-xs text-muted-foreground">
+              {gt("Show tool logs, code changes and versions")}
+            </span>
           </span>
         </MenuCheckboxItem>
         {bridge && status?.linked ? (

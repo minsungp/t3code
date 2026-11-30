@@ -1,6 +1,7 @@
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../i18n/messages";
+import { randomUUID } from "../lib/utils";
 import { readArcaBridge } from "./arcaBridge";
 import { useArcaUiStore } from "./arcaStore";
 import { refreshArcaPath, useArcaGet, useArcaStatus } from "./useArcaAccount";
@@ -8,6 +9,7 @@ import { refreshArcaPath, useArcaGet, useArcaStatus } from "./useArcaAccount";
 // Arca T: the one task list. Home, the meeting note and the quest panel all read Arca's own
 // board (`/api/arca/team`, the same tasks Arca for Teams and the meeting pipeline write).
 // Arca has no project or "waiting" field yet, so those two live on this Mac, keyed by task id.
+// Signed out, the same tasks live on this Mac (`localTasks`); signing in uploads them to Arca.
 
 export const BOARD_PATH = "/api/arca/team";
 
@@ -64,7 +66,8 @@ export function groupTasks(
     }
     if (meta[task.id]?.waiting || (!mine && createdByMe)) groups.waiting.push(task);
     else if (!mine) continue;
-    else if (task.state === "doing" || (task.due !== null && task.due <= today)) groups.today.push(task);
+    else if (task.state === "doing" || (task.due !== null && task.due <= today))
+      groups.today.push(task);
     else groups.later.push(task);
   }
   const byDue = (a: BoardTask, b: BoardTask) => (a.due ?? "9999").localeCompare(b.due ?? "9999");
@@ -75,21 +78,64 @@ export function groupTasks(
   return groups;
 }
 
+export const LOCAL_ME = "local";
+const isLocalId = (id: string) => id.startsWith("local:");
+
 export function useArcaBoard() {
   const { status } = useArcaStatus();
   const linked = status?.linked === true;
   const { result } = useArcaGet<Board & { error?: string }>(linked ? BOARD_PATH : null);
-  return { linked, status, result };
+  const localTasks = useArcaUiStore((state) => state.localTasks);
+  // Until Arca answers, the board is this Mac's own list: nothing waits on a sign-in.
+  const local = status !== null && !linked;
+  return {
+    linked,
+    local,
+    status,
+    result: local ? { status: 200, data: { me: LOCAL_ME, tasks: localTasks } } : result,
+  };
+}
+
+/** After sign-in: this Mac's tasks go up to Arca once, then live there. */
+export async function uploadLocalTasks(): Promise<number> {
+  const bridge = readArcaBridge();
+  const { localTasks, removeLocalTasks, setTaskMeta, taskMeta } = useArcaUiStore.getState();
+  if (!bridge || localTasks.length === 0) return 0;
+  const moved: string[] = [];
+  for (const task of localTasks) {
+    const response = await bridge.api<{ task?: BoardTask }>("POST", "/api/arca/team/tasks", {
+      title: task.title,
+      due: task.due,
+      ...(task.state === "done" ? {} : { state: task.state }),
+    });
+    const created = response.data.task;
+    if (response.status !== 200 || !created) continue;
+    if (task.state === "done")
+      await bridge.api("PATCH", `/api/arca/team/tasks/${created.id}`, { state: "done" });
+    if (taskMeta[task.id]) setTaskMeta(created.id, taskMeta[task.id]!);
+    moved.push(task.id);
+  }
+  removeLocalTasks(moved);
+  await refreshBoard();
+  return moved.length;
 }
 
 export function refreshBoard() {
   return refreshArcaPath(BOARD_PATH);
 }
 
-async function patchTask(id: string, patch: Record<string, unknown>) {
+async function patchTask(id: string, patch: Partial<Pick<BoardTask, "state" | "due">>) {
+  if (isLocalId(id)) {
+    useArcaUiStore.getState().patchLocalTask(id, patch);
+    return { status: 200 };
+  }
   const bridge = readArcaBridge();
   if (!bridge) return { status: 0 };
-  const response = await bridge.api("PATCH", `/api/arca/team/tasks/${encodeURIComponent(id)}`, patch);
+  const response = await bridge.api(
+    "PATCH",
+    `/api/arca/team/tasks/${encodeURIComponent(id)}`,
+    patch,
+  );
   await refreshBoard();
   return response;
 }
@@ -105,7 +151,9 @@ export function moveTask(task: BoardTask, to: TaskGroup, today: string) {
   meta.setTaskMeta(task.id, { waiting: false });
   if (to === "today") return patchTask(task.id, { due: today });
   // Later: drop a due date that put it on today.
-  return task.due !== null && task.due <= today ? patchTask(task.id, { due: null }) : Promise.resolve({ status: 200 });
+  return task.due !== null && task.due <= today
+    ? patchTask(task.id, { due: null })
+    : Promise.resolve({ status: 200 });
 }
 
 export interface TaskDraft {
@@ -116,7 +164,36 @@ export interface TaskDraft {
 }
 
 /** Adds confirmed drafts to Arca's board; returns how many Arca accepted. */
-export async function createTasks(drafts: ReadonlyArray<TaskDraft>): Promise<number> {
+export async function createTasks(
+  drafts: ReadonlyArray<TaskDraft>,
+  linked: boolean,
+  source?: { kind: "meeting"; ref: string; quotes: ReadonlyArray<string> },
+): Promise<number> {
+  if (!linked) {
+    const now = new Date().toISOString();
+    const store = useArcaUiStore.getState();
+    for (const [index, draft] of drafts.entries()) {
+      const id = `local:${randomUUID()}`;
+      store.addLocalTask({
+        id,
+        title: draft.title,
+        state: "todo",
+        due: draft.due,
+        assigneeId: null,
+        createdBy: LOCAL_ME,
+        sourceKind: source?.kind ?? "manual",
+        sourceRef: source?.ref ?? null,
+        sourceQuote: source?.quotes[index] ?? null,
+        createdAt: now,
+        updatedAt: now,
+      });
+      store.setTaskMeta(id, {
+        ...(draft.project ? { project: draft.project } : {}),
+        ...(draft.waiting ? { waiting: true } : {}),
+      });
+    }
+    return drafts.length;
+  }
   const bridge = readArcaBridge();
   if (!bridge) return 0;
   let created = 0;
@@ -156,7 +233,8 @@ export function parseTaskDrafts(text: string, projects: ReadonlyArray<string>): 
     const item = raw as Record<string, unknown>;
     const title = typeof item.title === "string" ? item.title.trim().slice(0, 300) : "";
     if (!title) return [];
-    const project = typeof item.project === "string" ? (known.get(item.project.toLowerCase()) ?? null) : null;
+    const project =
+      typeof item.project === "string" ? (known.get(item.project.toLowerCase()) ?? null) : null;
     const due = typeof item.due === "string" && DAY.test(item.due) ? item.due : null;
     return [{ title, project, due, waiting: item.waiting === true }];
   });
@@ -176,7 +254,7 @@ export function brainDumpSystemPrompt(today: Date, projects: ReadonlyArray<strin
   return [
     "You turn a messy note into a clean to-do list.",
     `Today is ${weekday} ${localDay(today)}.`,
-    "Return JSON only, no prose: {\"tasks\":[{\"title\":string,\"project\":string|null,\"due\":\"YYYY-MM-DD\"|null,\"waiting\":boolean}]}",
+    'Return JSON only, no prose: {"tasks":[{"title":string,"project":string|null,"due":"YYYY-MM-DD"|null,"waiting":boolean}]}',
     "- One task per separate thing to do. Short, starts with a verb, in the note's own language.",
     "- due only when the note states a day or time (resolve words like tomorrow, Friday, 내일, 금요일). Otherwise null.",
     `- project: one of ${JSON.stringify(projects)} only when the note clearly refers to it, else null.`,
@@ -203,11 +281,16 @@ export async function sortBrainDump(
     error:
       response.status === 200
         ? m(msg("Arca couldn't sort this note, so each line became a task."))
-        : (response.data.error ?? m(msg("Arca is unreachable (HTTP {status}).", { status: response.status }))),
+        : (response.data.error ??
+          m(msg("Arca is unreachable (HTTP {status}).", { status: response.status }))),
   };
 }
 
-export function dueLabel(due: string | null, today: string, resolve: MessageResolver = m): string | null {
+export function dueLabel(
+  due: string | null,
+  today: string,
+  resolve: MessageResolver = m,
+): string | null {
   if (!due) return null;
   if (due < today) return resolve(msg("Overdue · {date}", { date: due.slice(5) }));
   if (due === today) return resolve(msg("Today"));

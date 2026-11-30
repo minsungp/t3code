@@ -51,6 +51,8 @@ export async function processRecording(
     readonly language: string | null;
     readonly onProgress: (text: string) => void;
     readonly wait?: (ms: number) => Promise<void>;
+    /** Signed out: the note was written on this Mac; its action items become local tasks. */
+    readonly onLocalNote?: (note: ServerMeeting) => Promise<void> | void;
   },
 ): Promise<{ ok: true; meeting: ServerMeeting } | { ok: false; error: string }> {
   const wait = options.wait ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
@@ -105,6 +107,19 @@ export async function processRecording(
         Math.round(recording.clips.reduce((sum, clip) => sum + clip.seconds, 0)),
     },
   );
+  if (created.status === 401) {
+    // Signed out: write the note on this Mac with Arca's chat route, which needs no account.
+    const note = await writeLocalNote(bridge, recording, transcript);
+    if (!note) return fail(m(msg("Arca couldn't write the note. Try again, or sign in on Home.")));
+    await bridge.updateRecording(recording.id, {
+      state: "done",
+      meetingId: note.id,
+      title: note.title,
+      note,
+    });
+    await options.onLocalNote?.(note);
+    return { ok: true, meeting: note };
+  }
   if (created.status !== 200 || !created.data.meeting) {
     return fail(
       created.status === 401
@@ -119,6 +134,75 @@ export async function processRecording(
     title: created.data.meeting.title,
   });
   return { ok: true, meeting: created.data.meeting };
+}
+
+export function parseLocalNote(
+  text: string,
+): Pick<ServerMeeting, "title" | "summary" | "actionItems"> | null {
+  const body = text.replace(/^```(?:json)?\s*|\s*```$/g, "").trim();
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(body.slice(body.indexOf("{"), body.lastIndexOf("}") + 1)) as Record<
+      string,
+      unknown
+    >;
+  } catch {
+    return null;
+  }
+  const title = typeof parsed.title === "string" ? parsed.title.trim().slice(0, 80) : "";
+  if (!title) return null;
+  const decisions = Array.isArray(parsed.decisions)
+    ? parsed.decisions.filter((d): d is string => typeof d === "string" && d.trim() !== "")
+    : [];
+  const summary = [
+    typeof parsed.summary === "string" ? parsed.summary.trim() : "",
+    ...decisions.map((d) => `• ${d.trim()}`),
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const actionItems = (Array.isArray(parsed.actionItems) ? parsed.actionItems : []).flatMap(
+    (raw) => {
+      if (typeof raw !== "object" || raw === null) return [];
+      const item = raw as Record<string, unknown>;
+      const itemTitle = typeof item.title === "string" ? item.title.trim().slice(0, 300) : "";
+      if (!itemTitle) return [];
+      const due =
+        typeof item.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.due) ? item.due : null;
+      const counterpart =
+        typeof item.owner === "string" && item.owner.trim() ? item.owner.trim() : null;
+      return [{ title: itemTitle, due, counterpart }];
+    },
+  );
+  return { title, summary, actionItems };
+}
+
+async function writeLocalNote(
+  bridge: PipelineBridge,
+  recording: LocalRecording,
+  transcript: string,
+): Promise<ServerMeeting | null> {
+  const day = new Date(recording.startedAt);
+  const system = [
+    "You write meeting notes from a transcript. Answer in the transcript's language.",
+    `The meeting was on ${day.toLocaleDateString("en-US", { weekday: "long" })} ${day.toISOString().slice(0, 10)}.`,
+    'Return JSON only: {"title":string,"summary":string,"decisions":string[],"actionItems":[{"title":string,"owner":string|null,"due":"YYYY-MM-DD"|null}]}',
+    "Action items are things someone agreed to do; start each with a verb. due only when a day was said.",
+  ].join("\n");
+  const response = await bridge.api<{ text?: string }>("POST", "/api/arca/chat", {
+    system,
+    messages: [{ role: "user", content: transcript.slice(0, 60_000) }],
+  });
+  const parsed = response.status === 200 ? parseLocalNote(response.data.text ?? "") : null;
+  if (!parsed) return null;
+  return {
+    id: `local:${recording.id}`,
+    ...parsed,
+    transcript,
+    startedAt: recording.startedAt,
+    durationSec:
+      recording.durationSec ??
+      Math.round(recording.clips.reduce((sum, clip) => sum + clip.seconds, 0)),
+  };
 }
 
 /** Markdown handed to an agent when a meeting is used in a thread. */

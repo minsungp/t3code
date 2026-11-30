@@ -35,6 +35,7 @@ export interface LocalRecording {
   readonly meetingId?: string;
   readonly title?: string;
   readonly error?: string;
+  readonly note?: import("./meetingPipeline").ServerMeeting;
 }
 
 export type RecorderState =
@@ -54,6 +55,7 @@ export interface RecordingPatch {
   readonly meetingId?: string;
   readonly title?: string;
   readonly error?: string;
+  readonly note?: import("./meetingPipeline").ServerMeeting;
   readonly clipTexts?: ReadonlyArray<{ readonly index: number; readonly text: string }>;
 }
 

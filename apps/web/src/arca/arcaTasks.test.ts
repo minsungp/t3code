@@ -79,13 +79,23 @@ describe("brain dump parsing", () => {
 
 describe("plainWorkSummary", () => {
   const entry = (overrides: Partial<WorkLogEntry>): WorkLogEntry =>
-    ({ id: Math.random().toString(), createdAt: "", label: "", tone: "tool", ...overrides }) as WorkLogEntry;
+    ({
+      id: Math.random().toString(),
+      createdAt: "",
+      label: "",
+      tone: "tool",
+      ...overrides,
+    }) as WorkLogEntry;
 
   it("says what changed without naming tools, commands or paths", () => {
     const { text, failed } = plainWorkSummary([
       entry({ itemType: "file_change", changedFiles: ["a.ts", "b.ts"] }),
       entry({ itemType: "file_change", changedFiles: ["b.ts", "c.ts"] }),
-      entry({ itemType: "command_execution", command: "git commit -m x", rawCommand: "git commit -m x" }),
+      entry({
+        itemType: "command_execution",
+        command: "git commit -m x",
+        rawCommand: "git commit -m x",
+      }),
       entry({ itemType: "command_execution", command: "vp test run", rawCommand: "vp test run" }),
     ]);
     expect(text).toBe("Changed 3 files · Saved a version · Checked the work");
@@ -96,5 +106,8 @@ describe("plainWorkSummary", () => {
   it("flags a failed step and never returns an empty line", () => {
     expect(plainWorkSummary([entry({ tone: "error" })]).failed).toBe(true);
     expect(plainWorkSummary([]).text).toBe("Worked on it");
+    expect(plainWorkSummary([entry({ tone: "info", itemType: "system_notice" })]).text).toBe(
+      "1 note needs a look",
+    );
   });
 });

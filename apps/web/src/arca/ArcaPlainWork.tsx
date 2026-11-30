@@ -12,7 +12,10 @@ import { plainWorkSummary } from "./devDetails";
 // files · Ran your app") with "Show details" for T3's own rows. The row list and keys never
 // change, so the virtualized timeline keeps its scroll position.
 
-type WorkRow = Extract<MessagesTimelineRow, { kind: "work" | "work-live" | "work-toggle" | "thinking" }>;
+type WorkRow = Extract<
+  MessagesTimelineRow,
+  { kind: "work" | "work-live" | "work-toggle" | "thinking" }
+>;
 
 /** Groups the reader opened this session; not persisted. */
 const useRevealed = create<{ ids: ReadonlySet<string>; reveal: (id: string) => void }>()((set) => ({
@@ -64,7 +67,11 @@ export function ArcaPlainWork({
             <ListChecksIcon className="size-4 text-icon-muted" />
           )
         }
-        label={<span className="block truncate">{live ? gt("Working: {summary}", { summary: text }) : text}</span>}
+        label={
+          <span className="block truncate">
+            {live ? gt("Working: {summary}", { summary: text }) : text}
+          </span>
+        }
         trailing={
           <span className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground opacity-0 transition-opacity group-hover/timeline-row:opacity-100 group-focus-visible/timeline-row:opacity-100">
             {gt("Show details")}

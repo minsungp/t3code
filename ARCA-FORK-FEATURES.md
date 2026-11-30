@@ -17,6 +17,8 @@ All new code lives in `apps/web/src/arca/`, `apps/desktop/src/arca/` and `script
 | `apps/web/src/i18n/translations/*.json` | Arca's strings appended at the end (Korean in `ko.json`, English elsewhere) by `scripts/arca/i18n-append.py`; existing keys never move. |
 | `apps/desktop/src/preload.ts` | Calls `exposeArcaBridge()` (`window.arcaBridge`). |
 | `apps/desktop/src/ipc/DesktopIpcHandlers.ts` | Calls `installArcaDesktop()` (account, recorder, global shortcut). |
+| `scripts/build-desktop-artifact.ts` | The About panel's build commit falls back to `ARCA_BUILD_COMMIT` when the build runs from a copy without `.git` (it said "unknown"). |
+| `scripts/lib/arca-brand.ts` | The fork notice moves from the About panel's `credits` (large, left-aligned) to `copyright` (small, centered, grey). |
 
 ## Arca-only files
 
@@ -28,6 +30,10 @@ All new code lives in `apps/web/src/arca/`, `apps/desktop/src/arca/` and `script
 ## Adding UI strings
 
 Wrap them as T3 does (`gt()`, `<T>`, `msg()`), add the Korean to `scripts/arca/ko.json` keyed by the English text, then from the repo root: `python3 scripts/arca/i18n-append.py "node <abs path>/gt/bin/main.js"` and `vp fmt apps/web/src/i18n/translations`.
+
+## Signed out
+
+Everything works without an account: tasks live on this Mac (`localTasks`), meetings are transcribed through `/api/arca/transcribe` and the note is written through `/api/arca/chat` (both accept the device token alone), and the note's action items become local tasks linked back to the note. The first sign-in uploads local tasks to the Arca board.
 
 ## Data
 

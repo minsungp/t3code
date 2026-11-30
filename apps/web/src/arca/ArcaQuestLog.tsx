@@ -93,7 +93,9 @@ export function ArcaQuestLog(props: {
   const localGoal = useArcaUiStore((state) => state.goals[goalKey] ?? "");
   const setGoal = useArcaUiStore((state) => state.setGoal);
   const goal = thread?.goal?.objective ?? localGoal;
-  const project = useProject(thread ? scopeProjectRef(props.environmentId, thread.projectId) : null);
+  const project = useProject(
+    thread ? scopeProjectRef(props.environmentId, thread.projectId) : null,
+  );
 
   const stopLoop = async (id: string) => {
     if (stopping || !readEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope))
@@ -258,11 +260,11 @@ export function ArcaQuestLog(props: {
 /** Open Arca tasks tagged with this thread's project, from the board Home reads. */
 function ProjectTasks({ projectName }: { projectName: string }) {
   const gt = useGT();
-  const { linked, result } = useArcaBoard();
+  const { result } = useArcaBoard();
   const taskMeta = useArcaUiStore((state) => state.taskMeta);
   const [today] = useState(() => localDay(new Date()));
   const [busy, setBusy] = useState<string | null>(null);
-  if (!linked || result?.status !== 200) return null;
+  if (result?.status !== 200) return null;
   const groups = groupTasks(result.data, taskMeta, today);
   const open = [...groups.today, ...groups.later, ...groups.waiting].filter(
     (task) => taskMeta[task.id]?.project === projectName,
@@ -276,7 +278,9 @@ function ProjectTasks({ projectName }: { projectName: string }) {
     <ThreadDetailsSection
       headingId="arca-quest-tasks"
       title={gt("Tasks")}
-      actions={open.length ? <span className="text-2xs text-muted-foreground">{open.length}</span> : null}
+      actions={
+        open.length ? <span className="text-2xs text-muted-foreground">{open.length}</span> : null
+      }
     >
       {open.length === 0 ? (
         <p className="px-2.5 py-1 text-xs text-muted-foreground">
@@ -285,7 +289,10 @@ function ProjectTasks({ projectName }: { projectName: string }) {
       ) : (
         <ul className="m-0 max-h-48 list-none overflow-y-auto p-0">
           {open.map((task) => (
-            <li key={task.id} className="group flex items-start gap-2.5 rounded-lg px-2.5 py-1 text-sm hover:bg-black/[0.035] dark:hover:bg-white/[0.08]">
+            <li
+              key={task.id}
+              className="group flex items-start gap-2.5 rounded-lg px-2.5 py-1 text-sm hover:bg-black/[0.035] dark:hover:bg-white/[0.08]"
+            >
               <button
                 type="button"
                 aria-label={gt("Mark done")}
@@ -300,7 +307,9 @@ function ProjectTasks({ projectName }: { projectName: string }) {
                 )}
               </button>
               <span className="min-w-0 flex-1">{task.title}</span>
-              {task.due ? <span className="shrink-0 text-xs text-muted-foreground">{task.due.slice(5)}</span> : null}
+              {task.due ? (
+                <span className="shrink-0 text-xs text-muted-foreground">{task.due.slice(5)}</span>
+              ) : null}
             </li>
           ))}
         </ul>

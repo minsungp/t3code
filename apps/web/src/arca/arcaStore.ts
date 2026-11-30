@@ -3,7 +3,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 import { resolveStorage } from "../lib/storage";
 import type { LocalRecording, RecorderState } from "./arcaBridge";
-import type { TaskMeta } from "./arcaTasks";
+import type { BoardTask, TaskMeta } from "./arcaTasks";
 
 export type ArcaRailTab = "home" | "meeting" | "projects";
 
@@ -21,6 +21,14 @@ interface ArcaUiState {
   developerDetails: boolean;
   /** What Arca has no field for yet: a task's project and "waiting on others", keyed by task id. */
   taskMeta: Record<string, TaskMeta>;
+  /** Tasks kept on this Mac while signed out; uploaded to Arca on sign-in. Never auto-deleted. */
+  localTasks: BoardTask[];
+  /** The thread "Ask Arca" continues; a new one starts when it's gone. */
+  arcaThread: { environmentId: string; threadId: string } | null;
+  addLocalTask: (task: BoardTask) => void;
+  patchLocalTask: (id: string, patch: Partial<Pick<BoardTask, "state" | "due">>) => void;
+  removeLocalTasks: (ids: ReadonlyArray<string>) => void;
+  setArcaThread: (thread: { environmentId: string; threadId: string } | null) => void;
   /** The thread last open in Projects, the one-click target for "Send to thread". */
   lastThread: { environmentId: string; threadId: string } | null;
   /** An action item to scroll to when a meeting note opens. */
@@ -40,7 +48,8 @@ interface ArcaUiState {
 export const useArcaUiStore = create<ArcaUiState>()(
   persist(
     (set) => ({
-      tab: "projects",
+      // The first screen is a conversation with Arca; Projects is one click away.
+      tab: "home",
       systemAudio: false,
       life: "",
       goals: {},
@@ -48,14 +57,33 @@ export const useArcaUiStore = create<ArcaUiState>()(
       workspaceOpen: false,
       developerDetails: false,
       taskMeta: {},
+      localTasks: [],
+      arcaThread: null,
+      addLocalTask: (task) => set((state) => ({ localTasks: [task, ...state.localTasks] })),
+      patchLocalTask: (id, patch) =>
+        set((state) => ({
+          localTasks: state.localTasks.map((task) =>
+            task.id === id ? { ...task, ...patch, updatedAt: new Date().toISOString() } : task,
+          ),
+        })),
+      removeLocalTasks: (ids) =>
+        set((state) => ({ localTasks: state.localTasks.filter((task) => !ids.includes(task.id)) })),
+      setArcaThread: (arcaThread) => set({ arcaThread }),
       lastThread: null,
       focusQuote: null,
       setDeveloperDetails: (developerDetails) => set({ developerDetails }),
       setTaskMeta: (taskId, patch) =>
-        set((state) => ({ taskMeta: { ...state.taskMeta, [taskId]: { ...state.taskMeta[taskId], ...patch } } })),
+        set((state) => ({
+          taskMeta: { ...state.taskMeta, [taskId]: { ...state.taskMeta[taskId], ...patch } },
+        })),
       setLastThread: (lastThread) => set({ lastThread }),
       openMeetingAt: (meetingId, quote) =>
-        set({ tab: "meeting", selectedMeetingKey: `server:${meetingId}`, focusQuote: quote }),
+        set({
+          tab: "meeting",
+          // A note written on this Mac is listed under its recording.
+          selectedMeetingKey: `server:${meetingId}`,
+          focusQuote: quote,
+        }),
       setWorkspaceOpen: (workspaceOpen) => set({ workspaceOpen }),
       setTab: (tab) => set({ tab }),
       setSystemAudio: (systemAudio) => set({ systemAudio }),

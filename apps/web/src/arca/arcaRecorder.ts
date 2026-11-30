@@ -1,5 +1,6 @@
 import { readArcaBridge } from "./arcaBridge";
 import { useArcaLiveStore, useArcaUiStore } from "./arcaStore";
+import { createTasks } from "./arcaTasks";
 import { processRecording, transcriptError } from "./meetingPipeline";
 import { msg } from "gt-react";
 
@@ -59,7 +60,11 @@ export async function startDictation() {
   const result = await bridge.startRecording(false);
   useArcaLiveStore.getState().setRecorder(result.state);
   if (!result.ok || !result.state.recording) {
-    toastManager.add({ type: "error", title: m(msg("Could not start the microphone")), description: result.error });
+    toastManager.add({
+      type: "error",
+      title: m(msg("Could not start the microphone")),
+      description: result.error,
+    });
     return;
   }
   useArcaLiveStore.getState().setDictationId(result.state.id);
@@ -85,7 +90,11 @@ export async function stopDictation() {
   }
   if (error) {
     // The audio stays on disk under Meeting, so nothing said is lost.
-    toastManager.add({ type: "error", title: m(msg("Couldn't write that down")), description: error });
+    toastManager.add({
+      type: "error",
+      title: m(msg("Couldn't write that down")),
+      description: error,
+    });
   } else {
     await bridge.removeRecording(id);
     useArcaLiveStore.getState().setDictatedText(texts.filter(Boolean).join("\n"));
@@ -107,6 +116,23 @@ export async function transcribeRecording(id: string) {
       onProgress: (text) => {
         useArcaLiveStore.getState().setProgress(id, text);
         void refreshRecordings();
+      },
+      // Signed out, the note's action items become tasks on this Mac, linked back to the note.
+      onLocalNote: async (note) => {
+        await createTasks(
+          (note.actionItems ?? []).map((item) => ({
+            title: item.title,
+            project: null,
+            due: item.due ?? null,
+            waiting: false,
+          })),
+          false,
+          {
+            kind: "meeting",
+            ref: note.id,
+            quotes: (note.actionItems ?? []).map((item) => item.title),
+          },
+        );
       },
     });
     if (result.ok) {

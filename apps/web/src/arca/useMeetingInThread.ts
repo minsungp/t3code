@@ -9,6 +9,7 @@ import { randomUUID } from "../lib/utils";
 import { useQuietThreadShells } from "../state/entities";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { toastManager } from "../components/ui/toast";
+import { useArcaUiStore } from "./arcaStore";
 import { meetingMarkdown, type ServerMeeting } from "./meetingPipeline";
 
 // Arca T: "Use in thread". The finished note becomes a Markdown file attached to the thread's
@@ -62,7 +63,11 @@ export function useSendToThread() {
     const store = useComposerDraftStore.getState();
     const current = readComposerDraftPrompt(threadRef)?.trim() ?? "";
     store.setPrompt(threadRef, current ? `${current}\n\n${prompt}` : prompt);
-    void router.navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(threadRef) });
+    useArcaUiStore.getState().setTab("projects");
+    void router.navigate({
+      to: "/$environmentId/$threadId",
+      params: buildThreadRouteParams(threadRef),
+    });
   };
 }
 
@@ -76,6 +81,7 @@ export function useUseMeetingInThread() {
       });
       return;
     }
+    useArcaUiStore.getState().setTab("projects");
     void router.navigate({
       to: "/$environmentId/$threadId",
       params: buildThreadRouteParams(threadRef),
