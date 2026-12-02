@@ -1003,6 +1003,16 @@ function wordStyleVisibility(styles: XmlNode): WordStyleRunHidden | undefined {
   };
 }
 
+function hasXhtmlHeadingText(node: XmlNode): boolean {
+  const visible = /[^\s\p{Cc}\p{Default_Ignorable_Code_Point}]/u;
+  return text(node).some((part) => {
+    if (typeof part === "string") return visible.test(part);
+    return (
+      typeof part === "object" && "imageDescription" in part && visible.test(part.imageDescription)
+    );
+  });
+}
+
 function* paragraphs(node: XmlNode): Generator<TextPart, void> {
   if (HIDDEN.has(node.name)) return;
   if (node.imageDescription !== undefined) {
@@ -1021,15 +1031,17 @@ function* paragraphs(node: XmlNode): Generator<TextPart, void> {
     } else if (["p", "h"].includes(child.name) || /^h[1-6]$/.test(child.name)) {
       yield THEMATIC_BREAK;
       const style = all(child, "pStyle", ["pPrChange", "txbxContent"]).next().value;
+      const xhtmlHeading = /^h[1-6]$/.test(child.name);
       const level =
         child.name === "h"
           ? Number(child.attrs["outline-level"]) || 1
-          : /^h[1-6]$/.test(child.name)
+          : xhtmlHeading
             ? Number(child.name[1])
             : (child.wordOutlineHeadingLevel ??
               style?.wordOutlineHeadingLevel ??
               (Number(style?.attrs.val?.match(/^Heading([1-6])$/i)?.[1]) || 0));
-      if (level) yield `${"#".repeat(Math.min(6, level))} `;
+      if (level && (!xhtmlHeading || hasXhtmlHeadingText(child)))
+        yield `${"#".repeat(Math.min(6, level))} `;
       yield* text(child);
       yield "\n";
     } else if (
@@ -2077,11 +2089,7 @@ async function* document(path: string, extension: string): AsyncGenerator<TextPa
           )
             continue;
           const notesPage = withoutNotesPagePlaceholders(
-            read(
-              target.startsWith("/")
-                ? target.slice(1)
-                : NodePath.posix.join(NodePath.posix.dirname(name), target),
-            ),
+            read(NodePath.posix.resolve(`/${NodePath.posix.dirname(name)}`, target).slice(1)),
           );
           if (!hasCellText(notesPage)) continue;
           yield "Notes:\n";
@@ -2141,6 +2149,14 @@ function endsMidLine(text: string) {
   return index < 0 ? undefined : text[index] !== "\n";
 }
 
+// Straight quotes and guillemets are left out: depending on the language they also close.
+const DESCRIPTION_QUOTE_PAIRS = new Map([
+  ["„", "“"],
+  ["“", "”"],
+  ["‚", "‘"],
+  ["‘", "’"],
+]);
+
 export async function extractDocumentText(path: string, extension: string): Promise<string> {
   let result = "";
   let remaining = MAX_OUTPUT;
@@ -2151,6 +2167,8 @@ export async function extractDocumentText(path: string, extension: string): Prom
   let pendingThematicBreak: string | undefined;
   let rtfNote: string | undefined;
   let endsAtDescriptionBoundary = false;
+  const quoteClosers: string[] = [];
+  let previousCharacter = "";
   // EPUB alt text can represent an inline glyph, such as the dollar sign in a price.
   const descriptionBoundaryEnd =
     extension === ".epub"
@@ -2181,6 +2199,8 @@ export async function extractDocumentText(path: string, extension: string): Prom
         if (cellDepth++ === 0) {
           started = false;
           space = false;
+          quoteClosers.length = 0;
+          previousCharacter = "";
         } else if (started) space = true;
         continue;
       }
@@ -2256,10 +2276,16 @@ export async function extractDocumentText(path: string, extension: string): Prom
       if (
         (isImageDescription || afterImageDescription) &&
         endsAtDescriptionBoundary &&
-        !(cellDepth > 0 && started && space) &&
-        /^\u00ad*[\p{L}\p{M}\p{N}_]/u.test(raw)
-      )
-        raw = " " + raw;
+        !(cellDepth > 0 && started && space)
+      ) {
+        const start = /^\u00ad*(\S)/u.exec(raw)?.[1];
+        if (
+          start !== undefined &&
+          (isImageDescription || start !== quoteClosers.at(-1)) &&
+          (/[\p{L}\p{M}\p{N}_\p{Ps}]/u.test(start) || DESCRIPTION_QUOTE_PAIRS.has(start))
+        )
+          raw = " " + raw;
+      }
       if (rtfNote === "" && /\S/u.test(raw.replaceAll("\0", ""))) result += takeRaw("[Note: ");
       let value = takeRaw(raw);
       if (cellDepth) {
@@ -2287,10 +2313,25 @@ export async function extractDocumentText(path: string, extension: string): Prom
         let end = value.length;
         while (value[end - 1] === "\u00ad") end--;
         if (end > 0) {
-          endsAtDescriptionBoundary = descriptionBoundaryEnd.test(
-            value.slice(Math.max(0, end - 3), end),
-          );
+          // Description quotes are independent of the surrounding prose.
+          const closers = isImageDescription ? [] : quoteClosers;
+          const precedingRun = isImageDescription ? "" : previousCharacter;
+          let endsWithOpeningQuote = false;
+          for (const match of value.matchAll(/[„“”‚‘’]/gu)) {
+            const mark = match[0];
+            if (mark === closers.at(-1)) closers.pop();
+            else {
+              const closer = DESCRIPTION_QUOTE_PAIRS.get(mark);
+              if (closer === undefined) continue;
+              closers.push(closer);
+              endsWithOpeningQuote = match.index === end - 1;
+            }
+          }
+          endsAtDescriptionBoundary =
+            !endsWithOpeningQuote &&
+            descriptionBoundaryEnd.test(precedingRun + value.slice(Math.max(0, end - 3), end));
           afterImageDescription = isImageDescription;
+          previousCharacter = value.charAt(end - 1);
         }
       }
       if (remaining === 0) throw new Truncation("Output budget");
