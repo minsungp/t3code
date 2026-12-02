@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { isValidItemLinkId, itemLinkURL } from "../../lib/itemLinks";
 import * as Dialog from "../../components/ui/Dialog";
 import type { ThreadRowProviderInstance } from "./thread-provider-instance";
 import {
@@ -1247,6 +1248,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         : []),
       { id: "copy-thread", title: gt("Copy thread"), image: "text.bubble" },
       { id: "copy-thread-id", title: gt("Copy thread ID"), image: "doc.on.doc" },
+      { id: "copy-thread-link", title: gt("Copy link"), image: "link" },
       ...(canShareWithGuest
         ? [{ id: "share-guest", title: gt("Share with guest"), image: "person.badge.plus" }]
         : []),
@@ -1388,6 +1390,21 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         void copyThreadReference(target).then((didCopy) => {
           if (!didCopy) Dialog.alert(target.failureTitle, gt("Try copying this thread again."));
         });
+      }
+      if (
+        nativeEvent.event === "copy-thread-link" &&
+        isValidItemLinkId(String(thread.environmentId)) &&
+        isValidItemLinkId(String(thread.id))
+      ) {
+        // Only ids travel in the link, never the title or messages.
+        copyTextWithHaptic(
+          itemLinkURL({
+            kind: "thread",
+            environmentId: String(thread.environmentId),
+            threadId: String(thread.id),
+          }),
+          { target: "thread-link" },
+        );
       }
       if (nativeEvent.event === "copy-thread-id") {
         copyTextWithHaptic(thread.id, { target: "thread-id" });

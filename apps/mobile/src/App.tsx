@@ -57,6 +57,7 @@ import { environmentThreadShells, threadEnvironment } from "./state/threads";
 import { environmentShell, shellCachesReadAtom } from "./state/shell";
 import { OverlayPortalHost } from "./components/ui/OverlayPortal";
 import { shouldHandleAppLink, restoreDraftLinkState } from "./lib/appLinking";
+import { ITEM_LINK_ORIGIN, itemLinkAppPath } from "./lib/itemLinks";
 import { hasCloudPublicConfig } from "./features/cloud/publicConfig";
 import { takeScheduledTaskNewLink } from "./features/settings/scheduled-task-editor-state";
 import {
@@ -126,9 +127,11 @@ const linkingConfig = {
 } as const;
 
 function getAppStateFromPath(path: string, options: Parameters<typeof getStateFromPath>[1]) {
+  // Item links (`/t/thread/<env>/<thread>`) open the existing Thread route; see lib/itemLinks.
+  const appPath = itemLinkAppPath(path) ?? path;
   return pipe(
-    getStateFromPath(path, options),
-    (state) => restoreDraftLinkState(state, path),
+    getStateFromPath(appPath, options),
+    (state) => restoreDraftLinkState(state, appPath),
     (state) => restoreSettingsLinkState(state, settingsLinkPage()),
     takeThreadPromptLink,
     takeNewTaskPromptLink,
@@ -145,6 +148,8 @@ const appLinking = {
     "t3code-dev://",
     "t3code-preview://",
     DEFAULT_HOSTED_APP_URL,
+    // Arca item links; Companion (`arca://`) keeps its own scheme.
+    ITEM_LINK_ORIGIN,
   ],
   config: { initialRouteName: "Home" },
   filter: (url: string) => shouldHandleAppLink(url, hasCloudPublicConfig()),

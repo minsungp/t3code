@@ -43,6 +43,7 @@ function SidebarColumnHeader(
       items: props.filter.items,
     },
     onOpenSettings: props.onOpenSettings,
+    onOpenToday: props.onOpenToday,
     resolve: m,
   });
 

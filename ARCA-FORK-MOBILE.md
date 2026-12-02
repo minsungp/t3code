@@ -31,18 +31,18 @@ Isolation from an installed T3 Code: different bundle id, app group, keychain gr
 
 ## Upstream files touched, and why
 
-| File | Change |
-| --- | --- |
-| `apps/mobile/app.config.ts` | Names, bundle ids, schemes, team id, Arca icon for every variant, no associated domains / Android app-link filter, OTA updates off, T3's EAS project id and owner removed, Apple sign-in off, permission strings. |
-| `apps/mobile/babel.config.js` | Registers `arca-brand.cjs`. |
-| `apps/mobile/metro.config.js` | Generates the re-keyed translation catalogs before bundling. |
-| `apps/mobile/src/components/brandAssets.ts` | Brand mark is the Arca icon. |
-| `apps/mobile/src/lib/mobileTheme.ts` | Default theme accent `#e8572a` (T3's neutrals and system fonts unchanged). |
-| `apps/mobile/generated-uniwind-themes.css`, `generated-uniwind-default-theme-variables.json`, `clerk-theme.json` | Regenerated from the theme (`node scripts/generate-uniwind-themes.mts`). |
-| `apps/mobile/src/features/settings/SettingsAboutRouteScreen.tsx` | Settings → About footer: the unofficial-fork statement. |
-| `apps/mobile/src/features/settings/lib/legal-document-url.ts` | Legal opens our `LICENSE`, not T3's legal pages. |
-| `apps/mobile/assets/widget/T3Mark.svg` | Widget mark replaced with the Arca face silhouette (file name kept so widget code merges cleanly). |
-| `apps/mobile/modules/t3-native-controls/ios/T3NativeImageViewer.swift`, `T3NativeControlsModule.swift` | Native "Allow … to add photos" message. |
+| File                                                                                                             | Change                                                                                                                                                                                                            |
+| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/mobile/app.config.ts`                                                                                      | Names, bundle ids, schemes, team id, Arca icon for every variant, no associated domains / Android app-link filter, OTA updates off, T3's EAS project id and owner removed, Apple sign-in off, permission strings. |
+| `apps/mobile/babel.config.js`                                                                                    | Registers `arca-brand.cjs`.                                                                                                                                                                                       |
+| `apps/mobile/metro.config.js`                                                                                    | Generates the re-keyed translation catalogs before bundling.                                                                                                                                                      |
+| `apps/mobile/src/components/brandAssets.ts`                                                                      | Brand mark is the Arca icon.                                                                                                                                                                                      |
+| `apps/mobile/src/lib/mobileTheme.ts`                                                                             | Default theme accent `#e8572a` (T3's neutrals and system fonts unchanged).                                                                                                                                        |
+| `apps/mobile/generated-uniwind-themes.css`, `generated-uniwind-default-theme-variables.json`, `clerk-theme.json` | Regenerated from the theme (`node scripts/generate-uniwind-themes.mts`).                                                                                                                                          |
+| `apps/mobile/src/features/settings/SettingsAboutRouteScreen.tsx`                                                 | Settings → About footer: the unofficial-fork statement.                                                                                                                                                           |
+| `apps/mobile/src/features/settings/lib/legal-document-url.ts`                                                    | Legal opens our `LICENSE`, not T3's legal pages.                                                                                                                                                                  |
+| `apps/mobile/assets/widget/T3Mark.svg`                                                                           | Widget mark replaced with the Arca face silhouette (file name kept so widget code merges cleanly).                                                                                                                |
+| `apps/mobile/modules/t3-native-controls/ios/T3NativeImageViewer.swift`, `T3NativeControlsModule.swift`           | Native "Allow … to add photos" message.                                                                                                                                                                           |
 
 Arca-only files: `ARCA-FORK-MOBILE.md`, `apps/mobile/arca-brand.cjs`, `apps/mobile/assets/arca/arca-character-1024.png` (the Arca character, `CORE/assets/arca-character-orange-1024.png` scaled to 88% and centred on the same pure black for padding, no redraw), `apps/mobile/ExportOptions-arca.plist`.
 
@@ -65,3 +65,19 @@ xcodebuild -exportArchive -archivePath /tmp/ArcaT.xcarchive -exportOptionsPlist 
 ```
 
 Close stdin (`</dev/null`) when running over SSH: Expo's package-manager probe (`yarn global dir`) and CocoaPods otherwise wait on it forever. The export uploads to App Store Connect and numbers the build itself (`manageAppVersionAndBuildNumber`).
+
+## Today and item links (feat/agi-today-and-links)
+
+Ported from Arca Companion (Swift, heyarca/arca-app PR 218 Today, PR 247 item links) as new React Native code; no Swift was copied.
+
+**Today** (`src/features/today/`): Home header → sun button, or `arcat://today`. One card at a time, built only from the paired desktops' real thread shells (`steadyNavigationThreadShellsAtom`):
+approval > question > guest message > plan to review > failed run > usage limit > finished-but-unread, then the longest wait first. Archived, deleted and snoozed threads are skipped (a pending approval or question still wakes a snoozed one). The big button only opens the thread; approving or answering happens there, through the existing cards, on an explicit tap. "Later" sets a card aside for this visit. A card counts as handled only when it leaves the queue while its desktop is connected; with the desktop offline, Today keeps the last card with an offline note and never shows an empty day. There is no sample data in the shipped code.
+
+**Item links** (`src/lib/itemLinks.ts`):
+
+- `https://link.heyarca.app/t/thread/<environmentId>/<threadId>`
+- `arcat://t/thread/<environmentId>/<threadId>` (also `arcat-preview`, `arcat-dev`)
+
+A thread belongs to one environment (one paired desktop), so the link carries both ids and nothing else (no title, no text). Arca Companion owns `arca://t/<kind>/<id>` with one id; the different scheme and extra segment mean neither app opens the other's links. Ids must match `[A-Za-z0-9][A-Za-z0-9._:-]{0,127}` with no `..`. Anything else (other host, port, user info, query, fragment, `%`, `\`, whitespace, non-ASCII, wrong segment count) is refused and goes to the existing NotFound route. Pairing links (`arcat://pair…`), `arcat://threads/…` and settings links are untouched. A valid link opens the existing Thread route, marked `via=link`: a missing thread shows "Thread unavailable" instead of turning into a new draft. Thread row menu → **Copy link** copies the https form.
+
+`app.config.ts` adds `applinks:link.heyarca.app` to the **production** variant only (App ID `com.thezone.arca.t`; ASSOCIATED_DOMAINS is enabled there). The `link.heyarca.app` AASA must list `Q85V836Q45.com.thezone.arca.t` with path `/t/thread/*` before https links open this app. Until then, iOS opens the https link in Safari on the fallback page.

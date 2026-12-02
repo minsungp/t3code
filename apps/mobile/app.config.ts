@@ -258,7 +258,11 @@ const config: ExpoConfig = {
     bundleIdentifier: iosBundleIdentifier,
     // Avoid Personal Team fallback: it cannot sign App Groups, Apple sign-in or push entitlements.
     appleTeamId: "Q85V836Q45",
-    // Arca fork: no associated domains; T3's hosted app and Clerk domains are not ours.
+    // Arca fork: T3's hosted app and Clerk domains are not ours. Arca item links
+    // (https://link.heyarca.app/t/thread/<env>/<thread>) are, on the production App ID only.
+    ...(APP_VARIANT === "production" && !isIosPersonalTeamBuild
+      ? { associatedDomains: ["applinks:link.heyarca.app"] }
+      : {}),
     entitlements: {
       "keychain-access-groups": [`$(AppIdentifierPrefix)${variant.iosBundleIdentifier}`],
     },

@@ -57,6 +57,7 @@ import { useDelayedStatus } from "../../lib/useDelayedStatus";
 import { connectionRetryLabel } from "./floating-working-status";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useThreadShell } from "../../state/entities";
+import { isItemLinkRoute } from "../../lib/itemLinks";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { connectionTone } from "../connection/connectionTone";
 import { runtimeConnectionErrorText } from "../connection/environmentStatusText";
@@ -177,6 +178,8 @@ type ThreadRouteScreenRouteProps = StaticScreenProps<{
   readonly draft?: NewTaskDraftRouteParams;
   readonly inspector?: ThreadInspectorTarget;
   readonly prompt?: string | string[];
+  /** `link` when an item link opened this route (lib/itemLinks). */
+  readonly via?: string;
 }>;
 
 interface ThreadRouteScreenProps extends ThreadRouteScreenRouteProps {
@@ -336,6 +339,8 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   if (
     routeName === "Thread" &&
     !props.inspectorPresentation &&
+    // A shared item link names one thread; a missing one says so instead of opening a draft.
+    !isItemLinkRoute(params) &&
     threadRouteOpensDraft({
       connectionState: routeConnectionState,
       detailStatus: selectedThreadDetailState.status,

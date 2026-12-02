@@ -168,6 +168,7 @@ export function HomeRouteScreen() {
         <WorkspaceListHeader
           accessibilityLabel={gt("T3 Code, Threads")}
           onOpenEnvironments={() => openSettings(navigation, "SettingsEnvironments")}
+          onOpenToday={() => navigation.navigate("Today")}
           search={{
             value: searchQuery,
             onChangeText: setSearchQuery,

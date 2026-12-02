@@ -1,9 +1,6 @@
 import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
-import appleAppSiteAssociation from "../web/public/.well-known/apple-app-site-association.json";
-import assetLinks from "../web/public/.well-known/assetlinks.json";
-
 // Keep config parsing independent of local env files and build credentials.
 vi.mock("../../scripts/lib/public-config.ts", () => ({
   loadRepoEnv: () => ({ APP_VARIANT: process.env.APP_VARIANT }),
@@ -25,23 +22,22 @@ it.each(["prod", ""])("rejects APP_VARIANT=%j before selecting production IDs", 
   );
 });
 
+// Arca fork: the identifiers and schemes from ARCA-FORK-MOBILE.md. Only production carries the
+// Arca item-link domain; T3's hosted domains are never claimed.
 it.each([
-  [undefined, "com.t3tools.t3code"],
-  ["development", "com.t3tools.t3code.dev"],
-  ["preview", "com.t3tools.t3code.preview"],
-  ["production", "com.t3tools.t3code"],
-])("keeps the iOS and Android identifiers for APP_VARIANT=%j", async (value, identifier) => {
+  [undefined, "com.thezone.arca.t", "arcat"],
+  ["development", "com.thezone.arca.t.dev", "arcat-dev"],
+  ["preview", "com.thezone.arca.t.preview", "arcat-preview"],
+  ["production", "com.thezone.arca.t", "arcat"],
+])("keeps the Arca identifiers for APP_VARIANT=%j", async (value, identifier, scheme) => {
   const config = await loadConfig(value);
   expect(config.ios?.bundleIdentifier).toBe(identifier);
   expect(config.android?.package).toBe(identifier);
-  // Copied thread links open this app only while app.t3.codes lists it.
+  expect(config.scheme).toBe(scheme);
+  expect(config.ios?.appleTeamId).toBe("Q85V836Q45");
   const host = new URL(DEFAULT_HOSTED_APP_URL).host;
-  expect(config.ios?.associatedDomains).toContain(`applinks:${host}`);
-  expect(appleAppSiteAssociation.applinks.details[0]?.appIDs).toContain(
-    `${config.ios?.appleTeamId}.${identifier}`,
+  expect(config.ios?.associatedDomains ?? []).not.toContain(`applinks:${host}`);
+  expect(config.ios?.associatedDomains ?? []).toEqual(
+    identifier === "com.thezone.arca.t" ? ["applinks:link.heyarca.app"] : [],
   );
-  expect(config.android?.intentFilters?.[0]?.data).toEqual([
-    { scheme: "https", host, pathPrefix: "/threads/" },
-  ]);
-  expect(assetLinks.map((link) => link.target.package_name)).toContain(identifier);
 });
