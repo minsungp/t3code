@@ -25,7 +25,8 @@ function marketingSiteDocumentUrl(path: string): string {
 const PRIVACY_POLICY_URL = marketingSiteDocumentUrl("privacy-policy");
 const SECURITY_POLICY_URL = marketingSiteDocumentUrl("security-policy");
 const TERMS_OF_SERVICE_URL = marketingSiteDocumentUrl("terms-of-service");
-export const LEGAL_URL = marketingSiteDocumentUrl("legal");
+// Arca fork: the license and fork notice, not T3's legal pages.
+export const LEGAL_URL = "https://github.com/minsungp/t3code/blob/arca/main/LICENSE";
 
 const ALLOWED_LEGAL_DOCUMENT_URLS = [
   LEGAL_URL,
